@@ -13,7 +13,7 @@ const major = Number(nodeVersion.split('.')[0])
 
 describe('守衛：Node 主版本一致', () => {
   it('.node-version 是一個合理的主版本', () => {
-    expect(major).toBeGreaterThanOrEqual(22)
+    expect(major).toBeGreaterThanOrEqual(24)
   })
   it('根目錄 package.json 的 engines.node 指向同一個主版本', () => {
     const pkg = JSON.parse(readFileSync(`${ROOT}package.json`, 'utf8')) as { engines?: { node?: string } }

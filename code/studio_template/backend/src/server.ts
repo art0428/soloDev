@@ -21,5 +21,12 @@ const shutdown = async () => {
   await prisma.$disconnect()
   process.exit(0)
 }
-process.on('SIGINT', shutdown)
-process.on('SIGTERM', shutdown)
+// process.on 不會等非同步函式：關閉途中出錯要自己接住，不然錯誤會消失、行程也不會結束
+const onSignal = () => {
+  shutdown().catch((err: unknown) => {
+    app.log.error({ err }, '關閉時出錯')
+    process.exit(1)
+  })
+}
+process.on('SIGINT', onSignal)
+process.on('SIGTERM', onSignal)

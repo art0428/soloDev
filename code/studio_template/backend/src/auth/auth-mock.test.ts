@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
-import { DEMO_USERS } from '@studio/demo-world'
+import { DEMO_ADMIN, DEMO_NON_ADMIN } from '@studio/demo-world'
 import { loginAs, makeApp, prisma, resetDb, seed, sidFrom } from '../test/helpers.js'
 import { hashToken } from './session.js'
 
@@ -28,7 +28,7 @@ describe('mock 登入與登出', () => {
   })
 
   it('登入成功：302 導回前台、發 httpOnly 的 sid、資料庫只存雜湊', async () => {
-    const res = await app.inject({ method: 'GET', url: `/auth/login?as=${DEMO_USERS.admin.mccSub}` })
+    const res = await app.inject({ method: 'GET', url: `/auth/login?as=${DEMO_ADMIN.mccSub}` })
     expect(res.statusCode).toBe(302)
     expect(res.headers.location).toBe('http://front.test/')
     const sc = String(res.headers['set-cookie'])
@@ -44,15 +44,15 @@ describe('mock 登入與登出', () => {
   })
 
   it('登入會更新 lastLoginAt', async () => {
-    const before = await prisma.user.findUniqueOrThrow({ where: { mccSub: DEMO_USERS.member.mccSub } })
+    const before = await prisma.user.findUniqueOrThrow({ where: { mccSub: DEMO_NON_ADMIN.mccSub } })
     expect(before.lastLoginAt).toBeNull()
-    await loginAs(app, DEMO_USERS.member.mccSub)
-    const after = await prisma.user.findUniqueOrThrow({ where: { mccSub: DEMO_USERS.member.mccSub } })
+    await loginAs(app, DEMO_NON_ADMIN.mccSub)
+    const after = await prisma.user.findUniqueOrThrow({ where: { mccSub: DEMO_NON_ADMIN.mccSub } })
     expect(after.lastLoginAt).not.toBeNull()
   })
 
   it('登出：204、清 cookie、Session 刪掉，之後 /api/me 回 401', async () => {
-    const cookie = await loginAs(app, DEMO_USERS.admin.mccSub)
+    const cookie = await loginAs(app, DEMO_ADMIN.mccSub)
     const out = await app.inject({ method: 'POST', url: '/auth/logout', headers: { cookie } })
     expect(out.statusCode).toBe(204)
     expect(String(out.headers['set-cookie'])).toMatch(/^sid=;/)
@@ -67,8 +67,8 @@ describe('mock 登入與登出', () => {
   })
 
   it('過期的 Session 視同沒登入，並被刪掉', async () => {
-    const cookie = await loginAs(app, DEMO_USERS.admin.mccSub)
-    await prisma.session.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } })
+    const cookie = await loginAs(app, DEMO_ADMIN.mccSub)
+    await prisma.session.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } }) // guard: allow（把 Session 改成一秒前過期，跟日期無關）
     const me = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie } })
     expect(me.statusCode).toBe(401)
     expect(await prisma.session.count()).toBe(0)
@@ -101,7 +101,7 @@ describe('mock 模式的測試輔助端點 /internal/test/seed-user', () => {
   })
 
   it('建好使用者並回登入網址；同一個 mccSub 重跑是冪等', async () => {
-    const payload = { mccSub: 'e2e-login', name: 'E2E 登入員', roles: ['admin', 'member'] }
+    const payload = { mccSub: 'e2e-login', name: 'E2E 登入員', roles: [...DEMO_ADMIN.roles] }
     const a = await app.inject({ method: 'POST', url: '/internal/test/seed-user', payload })
     expect(a.statusCode).toBe(201)
     expect(a.json().loginUrl).toBe('http://api.test/auth/login?as=e2e-login')
@@ -110,7 +110,7 @@ describe('mock 模式的測試輔助端點 /internal/test/seed-user', () => {
     expect(await prisma.user.count({ where: { mccSub: 'e2e-login' } })).toBe(1)
     const cookie = await loginAs(app, 'e2e-login')
     const me = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie } })
-    expect(me.json().roles).toEqual(['admin', 'member'])
+    expect(me.json().roles).toEqual([...DEMO_ADMIN.roles].sort())
   })
 
   it('mcc 模式沒有這個端點', async () => {

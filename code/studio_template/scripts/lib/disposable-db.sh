@@ -12,6 +12,11 @@
 # 庫名一律是 <專案代號>_<用途>_test_<行程號>_<秒數>。後端 src/test/setup.ts 會再檢查一次，名字不對整個測試拒絕啟動。
 # 專案代號取根目錄 package.json 的 name（init.sh 填的專案名），同一台 PostgreSQL 上有好幾個專案時，看庫名就知道殘留是誰的。
 # 要指定就設 PROJECT_SLUG。
+#
+# TEST_DB_CONNECTION_LIMIT（選用，正整數）：在 DATABASE_URL 後面加 connection_limit=<數字>，限制 Prisma 連線池的大小。
+# 不設＝不加，Prisma 用自己的預設（CPU 核心數 × 2 + 1；10 核心的機器一個行程就 21 條）。
+# 本機 PostgreSQL 的 max_connections 常是 100，同時跑好幾組測試會占滿（too many clients already），這時設小一點，例 5。
+# 中斷後留下的殘留庫用 scripts/clean-test-dbs.sh 清。
 
 # 把連線字串裡的資料庫換成 $2，並清掉 ?schema= 這類參數（psql 不認得）。帳密、主機、埠照舊。
 _tmpdb_point_to() {
@@ -24,15 +29,26 @@ _tmpdb_point_to() {
   ' "$1" "$2"
 }
 
-tmpdb_init() {
-  local backend_dir="$1" purpose="${2:-tmp}" server="${DATABASE_ADMIN_URL:-}" dev_url slug
+# 連哪台 PostgreSQL（照檔頭的順序）。印出指向 postgres 庫的連線字串。
+tmpdb_server() { # <backend 目錄>
+  local backend_dir="$1" server="${DATABASE_ADMIN_URL:-}" dev_url
   if [[ -z "$server" && -f "$backend_dir/.env" ]]; then
     dev_url=$(grep -m1 '^DATABASE_URL=' "$backend_dir/.env" | cut -d= -f2- | tr -d "\"'" || true)
     if [[ -n "$dev_url" ]]; then server=$(_tmpdb_point_to "$dev_url" postgres); fi
   fi
-  : "${server:=postgresql://${PGUSER:-$(id -un)}@localhost:5432/postgres}"
-  # 去掉 @scope/、只留英數、最多 24 字（PostgreSQL 庫名上限 63 bytes）；取不到就用 app
-  slug="${PROJECT_SLUG:-$(node -p 'const n = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).name || ""; n.replace(/^@[^/]+\//, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24) || "app"' "$backend_dir/../package.json")}"
+  printf '%s' "${server:-postgresql://${PGUSER:-$(id -un)}@localhost:5432/postgres}"
+}
+
+# 專案代號：去掉 @scope/、只留英數、最多 24 字（PostgreSQL 庫名上限 63 bytes）；取不到就用 app
+tmpdb_slug() { # <backend 目錄>
+  if [[ -n "${PROJECT_SLUG:-}" ]]; then printf '%s' "$PROJECT_SLUG"; return 0; fi
+  node -p 'const n = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).name || ""; n.replace(/^@[^/]+\//, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24) || "app"' "$1/../package.json"
+}
+
+tmpdb_init() {
+  local backend_dir="$1" purpose="${2:-tmp}" server slug limit="${TEST_DB_CONNECTION_LIMIT:-}"
+  server="$(tmpdb_server "$backend_dir")"
+  slug="$(tmpdb_slug "$backend_dir")"
 
   TMPDB_NAME="${slug}_${purpose}_test_$$_$(date +%s)"
   # 保險絲：名字不像拋棄式測試庫就停下來，寧可不跑，也不要動到別的庫
@@ -42,6 +58,13 @@ tmpdb_init() {
   fi
   TMPDB_SERVER="$server"
   DATABASE_URL="$(_tmpdb_point_to "$server" "$TMPDB_NAME")?schema=public"
+  if [[ -n "$limit" ]]; then
+    if [[ ! "$limit" =~ ^[1-9][0-9]*$ ]]; then
+      echo "✖ TEST_DB_CONNECTION_LIMIT 要是正整數，收到「$limit」" >&2
+      exit 2
+    fi
+    DATABASE_URL="$DATABASE_URL&connection_limit=$limit"
+  fi
   export TMPDB_NAME TMPDB_SERVER DATABASE_URL
 }
 

@@ -23,16 +23,40 @@ mkdir -p "$dest"
 echo "▶ 匯出 $rev（${sha:0:7}）到 $dest …"
 git -C "$ROOT" archive --format=tar "$sha" | tar -x -C "$dest"
 
-# 實體複製 node_modules（pnpm 的連結是相對路徑，整棵一起複製後仍然有效）
-for d in "" front backend packages/api-client packages/demo-world tests/e2e; do
+# 實體複製 node_modules（pnpm 的連結是相對路徑，整棵一起複製後仍然有效）。
+# 要複製哪些資料夾：根目錄，加上 pnpm-workspace.yaml 列的每一個 workspace（「路徑/*」展開一層）。
+# 以前是手寫清單，新增 workspace（tests/visual、packages/guard-kit）沒跟著加，副本裡那一個就缺相依跑不起來。
+# 讀的是共用樹現在的 pnpm-workspace.yaml：node_modules 是照它裝的。只認「- 路徑」與「- 路徑/*」兩種寫法。
+workspace_dirs() {
+  node -e '
+    const fs = require("fs"), path = require("path")
+    const root = process.argv[1], out = [""]
+    for (const line of fs.readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf8").split("\n")) {
+      const m = /^\s*-\s*["\x27]?([^"\x27#\s]+)["\x27]?\s*(#.*)?$/.exec(line)
+      if (!m) continue
+      const pattern = m[1].replace(/^\.\//, "").replace(/\/$/, "")
+      if (pattern.endsWith("/*")) {
+        const base = pattern.slice(0, -2)
+        if (!fs.existsSync(path.join(root, base))) continue
+        for (const name of fs.readdirSync(path.join(root, base)).sort()) out.push(path.posix.join(base, name))
+      } else out.push(pattern)
+    }
+    console.log([...new Set(out)].join("\n"))
+  ' "$ROOT"
+}
+dirs="$(workspace_dirs)"
+copied=0
+while IFS= read -r d; do
   src="$ROOT/${d:+$d/}node_modules"
   if [[ -d "$src" ]]; then
     echo "  複製 ${d:-.}/node_modules …"
     mkdir -p "$dest/${d}"
     cp -R "$src" "$dest/${d:+$d/}node_modules"
+    copied=$((copied + 1))
   fi
-done
+done <<<"$dirs"
+if [[ $copied -eq 0 ]]; then echo "  ※ 共用樹沒有任何 node_modules（還沒 pnpm install？），副本裡要自己裝"; fi
 
-if [[ -f "$ROOT/backend/.env" ]]; then cp "$ROOT/backend/.env" "$dest/backend/.env"; fi
+if [[ -f "$ROOT/backend/.env" ]]; then mkdir -p "$dest/backend"; cp "$ROOT/backend/.env" "$dest/backend/.env"; fi
 echo "$sha" > "$dest/.iso-base"
 echo "✓ 副本就緒：$dest（$rev ${sha:0:7}）。之後一律用絕對路徑操作副本。"

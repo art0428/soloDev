@@ -30,7 +30,7 @@
       <svg class="ic sd-i-light" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
       <svg class="ic sd-i-dark" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
     </button>
-    <a class="btn sm" href="https://github.com/art0428/soloDev/raw/main/skill/studio-init_v1.skill">下載 skill</a>
+    <a class="btn sm" href="https://github.com/art0428/soloDev/raw/main/skill/studio-init_v2.skill">下載 skill</a>
     <button class="tni tnm" type="button" aria-label="開啟選單" aria-expanded="false" aria-controls="sd-menu">
       <svg class="ic" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M4 6h16M4 18h16"/></svg>
     </button>
@@ -52,7 +52,7 @@
       <a class="nitem" href="https://github.com/art0428/soloDev">GitHub</a>
       <a class="nitem" href="https://github.com/art0428/soloDev/releases">版本紀錄</a>
     </nav>
-    <a class="btn" href="https://github.com/art0428/soloDev/raw/main/skill/studio-init_v1.skill">下載 skill</a>
+    <a class="btn" href="https://github.com/art0428/soloDev/raw/main/skill/studio-init_v2.skill">下載 skill</a>
   </div>
 
 </aside>
@@ -64,10 +64,10 @@
     <h1 class="sd-title">一份原型，一個人，<br>做出整套系統</h1>
     <p class="sd-lead">你負責想清楚要做什麼、畫出原型、做決定與驗收；寫程式、寫測試、寫文件、跑檢查交給 Claude Code。這裡提供照著做就能完成的手冊、能直接啟動的專案範本，以及把範本建進新專案的初始化 skill。</p>
     <div class="sd-acts">
-      <a class="btn primary" href="https://github.com/art0428/soloDev/raw/main/skill/studio-init_v1.skill"><svg class="ic" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>下載初始化 skill</a>
+      <a class="btn primary" href="https://github.com/art0428/soloDev/raw/main/skill/studio-init_v2.skill"><svg class="ic" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>下載初始化 skill</a>
       <a class="btn" href="handbook.html">讀手冊</a>
     </div>
-    <p class="sd-meta">手冊 v1.1 · 專案範本 studio-template v1 · studio-init_v1.skill</p>
+    <p class="sd-meta">手冊 v2.3 試行版 · 專案範本 studio-template v2 · studio-init_v2.skill</p>
   </section>
 
   <section class="sd-sec" aria-labelledby="sec-what">
@@ -92,7 +92,7 @@
         <div class="card-title">初始化 skill</div>
         <div class="card-body">
           <p>skill 是給 Claude 的做事說明書。裝好後在空資料夾說「初始化專案」，範本就會建進你的資料夾，並完成第一次提交。</p>
-          <p><a href="https://github.com/art0428/soloDev/raw/main/skill/studio-init_v1.skill">下載 studio-init_v1.skill</a></p>
+          <p><a href="https://github.com/art0428/soloDev/raw/main/skill/studio-init_v2.skill">下載 studio-init_v2.skill</a></p>
         </div>
       </div>
     </div>
@@ -100,7 +100,7 @@
 
   <section class="sd-sec" aria-labelledby="sec-start">
     <h2 id="sec-start">四步開始</h2>
-    <p class="sd-sub">前三步只做一次，第四步是之後每天的工作方式。</p>
+    <p class="sd-sub">前三步只做一次，第四步是第一版與之後每天的工作方式。</p>
     <div class="grid">
       <div class="card col-6">
         <div class="card-title">一、安裝 skill</div>
@@ -113,7 +113,8 @@
         <div class="card-title">二、做好原型</div>
         <div class="card-body">
           <p>做一份 <code>index_v1.html</code>，所有畫面、狀態與欄位都要畫出來。沒有原型不要開工，AI 會自己猜。</p>
-          <p><a href="handbook.html#ch-4">手冊第 4 章：原型怎麼做才夠用</a></p>
+          <p>原型的寫法也有要求，自動檢查才讀得懂。請 AI 做原型時把那一節一起交給它。</p>
+          <p><a href="handbook.html#ch-4">手冊第 4 章：原型怎麼做才夠用、原型的格式要求</a></p>
         </div>
       </div>
       <div class="card col-6">
@@ -126,7 +127,8 @@
       <div class="card col-6">
         <div class="card-title">四、照手冊開發</div>
         <div class="card-body">
-          <p>第一版照<a href="handbook.html#ch-6">第 6 章</a>的步 0 到步 6 做到上線。</p>
+          <p>第一版只要再說一句話，AI 會從步 0 一路做到步 4。需求疑問在讀完原型後問你一次、之後每個切片合併前問一次；要等你回答的題目一發現就問，原型沒畫的行為要你確認才做。做完你驗收、上線。詳見<a href="handbook.html#ch-6">第 6 章</a>。</p>
+          <p><code>照 docs/管理者工作室AI單人開發手冊.md 第 6 章，把第一版從步 0 做到步 4。</code></p>
           <p>之後每個新需求與每個 bug，照<a href="handbook.html#ch-7">第 7 章</a>的切片五步做一輪。</p>
         </div>
       </div>
@@ -141,10 +143,10 @@
         <thead><tr><th>項目</th><th>版本或說明</th></tr></thead>
         <tbody>
           <tr><td>Claude Code</td><td>桌面版或命令列版皆可</td></tr>
-          <tr><td>Node.js</td><td>22，範本會鎖定版本</td></tr>
+          <tr><td>Node.js</td><td>長期支援版，24 以上。初始化時會把專案固定在你當下用的主版本</td></tr>
           <tr><td>pnpm</td><td>10，沒有時初始化腳本會改用 corepack</td></tr>
           <tr><td>PostgreSQL</td><td>本機一個開發用資料庫</td></tr>
-          <tr><td>MCC 帳號</td><td>MCC 是管理者中心的登入平台，接真實登入時才需要測試憑證</td></tr>
+          <tr><td>MCC 帳號</td><td>MCC 是管理者中心的登入平台。開發期間一律假登入，上線前才需要憑證</td></tr>
           <tr><td>Docker 與 GCP</td><td>選配，要部署到正式機時才需要</td></tr>
         </tbody>
       </table>

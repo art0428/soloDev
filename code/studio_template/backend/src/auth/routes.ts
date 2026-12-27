@@ -10,6 +10,7 @@ import { cookieSecure } from '../lib/env.js'
 import { prisma } from '../lib/prisma.js'
 import { buildAuthorizeUrl, exchangeCode, profileFromIdToken, readJwtClaims } from './oidc.js'
 import { logoutMember } from './mcc-member.js'
+import { FIRST_USER_ROLES, NEW_USER_ROLES } from './roles.js'
 import { SESSION_COOKIE, clearedCookieOptions, createSession, deleteSession, sessionCookieOptions } from './session.js'
 
 const STATE_COOKIE = 'oidc_state'
@@ -25,9 +26,9 @@ async function findOrCreateUser(p: { sub: string; name: string; email: string | 
     })
   }
   const count = await prisma.user.count()
-  const codes = count === 0 ? ['admin', 'member'] : ['member']
-  const roles = await prisma.role.findMany({ where: { code: { in: codes } } })
-  if (roles.length !== codes.length) throw new Error('角色資料表沒有 admin／member，請先跑 prisma:seed 放入角色')
+  const codes = [...(count === 0 ? FIRST_USER_ROLES : NEW_USER_ROLES)]
+  const roles = await prisma.role.findMany({ where: { code: { in: codes } } }) // guard: allow（只拿 id 去建使用者與角色的關聯，順序無關）
+  if (roles.length !== codes.length) throw new Error(`角色資料表沒有 ${codes.join('／')}，請先跑 prisma:seed 放入角色`)
   return prisma.user.create({
     data: {
       mccSub: p.sub,
@@ -49,7 +50,7 @@ export async function authRoutes(app: FastifyInstance) {
     async (req, reply) => {
       if (env.AUTH_MODE === 'mock') {
         const as = req.query.as
-        if (!as) throw badRequest('mock 模式需要 as 參數，例如 /auth/login?as=mock-admin。')
+        if (!as) throw badRequest('mock 模式需要 as 參數（示範世界某位使用者的 mccSub），例如 /auth/login?as=<mccSub>。')
         const user = await prisma.user.findUnique({ where: { mccSub: as } })
         if (!user) throw notFound(`使用者 ${as}`)
         await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })

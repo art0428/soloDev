@@ -1,0 +1,3 @@
+/* 夾具：本機外連樣式檔（排在第一個 <style> 後面） */
+.page { background: var(--paper) }
+.page table { width: 100% }

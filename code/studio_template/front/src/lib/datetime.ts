@@ -5,8 +5,8 @@
  * 不要用 slice(0, 10) 切 ISO 字串當日期：切出來的是 UTC 日，台北晚上 8 點以後會差一天。
  */
 
-/** 業務時區。登入頁從後端 /health 拿到後設定；拿不到就用預設，絕不退回瀏覽器時區。 */
-let businessZone = 'Asia/Taipei'
+/** 業務時區。App 啟動時（lib/auth.tsx 的 AuthProvider）從後端 /health 拿到後設定；拿不到就用預設，絕不退回瀏覽器時區。 */
+let businessZone = 'Asia/Taipei' // guard: allow（全站設定：啟動時設定一次的業務時區，不是頁面資料、跟身分無關）
 
 export function configureBusinessTz(tz: string | null | undefined): void {
   if (tz) businessZone = tz
@@ -19,7 +19,7 @@ export function viewerTimeZone(): string {
   return new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 }
 
-const formatterCache = new Map<string, Intl.DateTimeFormat>()
+const formatterCache = new Map<string, Intl.DateTimeFormat>() // guard: allow（只放 Intl 的格式器，依時區名稱，不是頁面資料、跟身分無關）
 
 /** 時刻在 tz 的日期「YYYY-MM-DD」與時間「HH:mm」。 */
 function clockParts(instant: Date, tz: string): { date: string; time: string } {
@@ -30,7 +30,7 @@ function clockParts(instant: Date, tz: string): { date: string; time: string } {
       hourCycle: 'h23',
       year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
     })
-    formatterCache.set(tz, formatter)
+    formatterCache.set(tz, formatter) // guard: allow（同上）
   }
   const parts = formatter.formatToParts(instant)
   const field = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '00'

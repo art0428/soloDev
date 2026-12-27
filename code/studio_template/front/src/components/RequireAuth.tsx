@@ -11,7 +11,7 @@ export function RequireAuth({ children, roles }: { children: ReactNode; roles?: 
   const { state, reload, hasRole } = useAuth()
   const loc = useLocation()
   if (state.status === 'loading') return <Loading />
-  if (state.status === 'error') return <ErrorState message={state.message} onRetry={() => void reload()} />
+  if (state.status === 'error') return <ErrorState message={state.message} onRetry={reload} />
   if (state.status === 'anon') return <Navigate to="/login" replace state={{ from: loc.pathname }} />
   if (roles && roles.length && !hasRole(...roles)) return <Forbidden />
   return <>{children}</>

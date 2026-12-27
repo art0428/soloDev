@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>夾具：換一種寫法的迷你原型（工具讀不懂的那種）</title>
+<!-- 樣式全部外連到網路；畫面用 class 與 data-view 標記、沒有 id；操作寫在 onclick 與物件的方法裡；資料寫死在 HTML 與方法裡 -->
+<link rel="stylesheet" href="https://cdn.example.com/ui-kit/1.0/ui-kit.css">
+</head>
+<body>
+<nav class="tabs">
+  <button type="button" onclick="app.show('orders')">訂單</button>
+  <button type="button" onclick="app.show('customers')">客戶</button>
+</nav>
+
+<div class="view is-active" data-view="orders">
+  <h1>訂單</h1>
+  <table class="order-table"><tbody>
+    <tr><td>晨光書局</td><td>1280</td><td><button type="button" onclick="this.closest('tr').classList.add('is-done')">出貨</button></td></tr>
+    <tr><td>青田文具行</td><td>640</td><td><button type="button" onclick="this.closest('tr').classList.add('is-done')">出貨</button></td></tr>
+  </tbody></table>
+</div>
+
+<div class="view" data-view="customers">
+  <h1>客戶</h1>
+  <ul class="customer-list"><li>晨光書局</li><li>青田文具行</li></ul>
+</div>
+
+<script>
+const app = {
+  show(name) {
+    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('is-active', v.dataset.view === name));
+  },
+  addCustomer() {
+    const names = ['白鷺文房'];
+    document.querySelector('.customer-list').insertAdjacentHTML('beforeend', '<li>' + names[0] + '</li>');
+  },
+};
+</script>
+</body>
+</html>

@@ -24,7 +24,8 @@ function init(rootName: string, env: Record<string, string> = {}) {
   const script = `source "${LIB}"; tmpdb_init "${join(root, 'backend')}" unit; echo "$TMPDB_NAME"; echo "$DATABASE_URL"`
   const r = spawnSync('bash', ['-c', script], {
     encoding: 'utf8',
-    env: { ...process.env, DATABASE_ADMIN_URL: 'postgresql://ci:pw@db.local:6543/postgres', PROJECT_SLUG: '', ...env },
+    // TEST_DB_CONNECTION_LIMIT 清空：外面有人帶著它跑整套（TEST_DB_CONNECTION_LIMIT=5 pnpm test）時，這裡驗的連線字串不受影響
+    env: { ...process.env, DATABASE_ADMIN_URL: 'postgresql://ci:pw@db.local:6543/postgres', PROJECT_SLUG: '', TEST_DB_CONNECTION_LIMIT: '', ...env },
   })
   const [name = '', url = ''] = r.stdout.trim().split('\n')
   return { code: r.status, name, url, err: r.stderr }

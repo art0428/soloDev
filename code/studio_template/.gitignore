@@ -20,6 +20,8 @@ tests/e2e/test-results/
 tests/e2e/playwright-report/
 .claude/tmp/
 .iso-base
+.schemathesis/
+.hypothesis/
 
 # 作業系統
 .DS_Store

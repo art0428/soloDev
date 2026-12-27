@@ -8,11 +8,11 @@ export function HomePage() {
   const me = state.me
   return (
     <section>
-      <div className="h1-row">
+      <div className="tpl-h1-row">
         <h1>首頁</h1>
       </div>
       <p>你好，{me.name}。</p>
-      <dl className="kv">
+      <dl className="tpl-kv">
         <dt>角色</dt>
         <dd>{me.roles.join('、')}</dd>
         <dt>上次登入</dt>

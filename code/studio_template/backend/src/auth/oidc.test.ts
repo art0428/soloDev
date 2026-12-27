@@ -7,7 +7,9 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import type { FastifyInstance } from 'fastify'
 import { TEST_ENV_MCC, fakeJwt, makeApp, prisma, resetDb, seed, sidFrom } from '../test/helpers.js'
+import { DEMO_ADMIN } from '@studio/demo-world'
 import { clearDiscoveryCache } from './oidc.js'
+import { ADMIN_ROLE, FIRST_USER_ROLES, NEW_USER_ROLES } from './roles.js'
 
 const ISSUER = 'https://mcc.test'
 const usedCodes = new Set<string>()
@@ -29,14 +31,14 @@ const mcc = setupServer(
     }
     if (form.get('grant_type') === 'refresh_token') {
       if (form.get('refresh_token') === 'rt-dead') return HttpResponse.json({ error: 'invalid_grant' }, { status: 400 })
-      return HttpResponse.json({ access_token: fakeJwt({ exp: Math.floor(Date.now() / 1000) + 900 }), refresh_token: 'rt-2', expires_in: 900 })
+      return HttpResponse.json({ access_token: fakeJwt({ exp: Math.floor(Date.now() / 1000) + 900 }), refresh_token: 'rt-2', expires_in: 900 }) // guard: allow（權杖十五分鐘後到期，跟日期無關）
     }
     const code = form.get('code') ?? ''
     if (!code.startsWith('code~') || usedCodes.has(code)) return HttpResponse.json({ error: 'invalid_grant' }, { status: 400 })
     usedCodes.add(code)
     const [, sub, nonce] = code.split('~')
     return HttpResponse.json({
-      access_token: fakeJwt({ sub, exp: Math.floor(Date.now() / 1000) + 900 }),
+      access_token: fakeJwt({ sub, exp: Math.floor(Date.now() / 1000) + 900 }), // guard: allow（權杖十五分鐘後到期，跟日期無關）
       refresh_token: 'rt-1',
       expires_in: 900,
       id_token: fakeJwt({ sub, name: `會員 ${sub}`, email: `${sub}@mcc.test`, picture: `https://mcc.test/a/${sub}.png`, nonce }),
@@ -119,7 +121,7 @@ describe('mcc 模式登入流程', () => {
 
   it('第一位登入的人成為管理員，第二位是一般成員；以 sub 為主鍵', async () => {
     await resetDb()
-    await prisma.role.createMany({ data: [{ code: 'admin', name: '管理員' }, { code: 'member', name: '一般成員' }] })
+    await prisma.role.createMany({ data: FIRST_USER_ROLES.map((code) => ({ code, name: code })) })
     const a = await fullLogin(app, 'first')
     expect(a.cb.statusCode).toBe(302)
     expect(a.cb.headers.location).toBe('http://front.test/')
@@ -128,22 +130,26 @@ describe('mcc 模式登入流程', () => {
     expect(b.sid).toBeTruthy()
     const meA = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie: a.sid! } })
     const meB = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie: b.sid! } })
-    expect(meA.json().roles).toEqual(['admin', 'member'])
+    expect(meA.json().roles).toEqual(FIRST_USER_ROLES)
+    expect(meA.json().roles).toContain(ADMIN_ROLE)
     expect(meA.json().name).toBe('會員 first')
     expect(meA.json().avatarUrl).toBe('https://mcc.test/a/first.png')
-    expect(meB.json().roles).toEqual(['member'])
+    expect(meB.json().roles).toEqual(NEW_USER_ROLES)
+    expect(meB.json().roles).not.toContain(ADMIN_ROLE)
     const users = await prisma.user.findMany({ orderBy: { mccSub: 'asc' } })
     expect(users.map((u) => u.mccSub)).toEqual(['first', 'second'])
   })
 
   it('同一個 sub 再登入不會建第二個使用者，角色不變，名稱更新', async () => {
-    await fullLogin(app, 'mock-admin')
-    const again = await fullLogin(app, 'mock-admin')
+    // 用示範世界已經 seed 進去的那位管理員的 sub 再走一次 MCC 登入
+    const sub = DEMO_ADMIN.mccSub
+    await fullLogin(app, sub)
+    const again = await fullLogin(app, sub)
     expect(again.cb.statusCode).toBe(302)
-    expect(await prisma.user.count({ where: { mccSub: 'mock-admin' } })).toBe(1)
-    const u = await prisma.user.findUniqueOrThrow({ where: { mccSub: 'mock-admin' }, include: { roles: { include: { role: true } } } })
-    expect(u.name).toBe('會員 mock-admin')
-    expect(u.roles.map((r) => r.role.code).sort()).toEqual(['admin', 'member'])
+    expect(await prisma.user.count({ where: { mccSub: sub } })).toBe(1)
+    const u = await prisma.user.findUniqueOrThrow({ where: { mccSub: sub }, include: { roles: { include: { role: true } } } })
+    expect(u.name).toBe(`會員 ${sub}`)
+    expect(u.roles.map((r) => r.role.code).sort()).toEqual([...DEMO_ADMIN.roles].sort())
   })
 
   it('MCC 的 token 存在 Session、不在 Cookie', async () => {
@@ -199,7 +205,7 @@ describe('mcc 模式的 member/check 複驗（有 Group JWT 才啟用）', () =>
 
   it('access_token 過期先 refresh；refresh 失效才 401', async () => {
     const { sid } = await fullLogin(app, 'c4')
-    const expired = fakeJwt({ sub: 'c4', exp: Math.floor(Date.now() / 1000) - 10 })
+    const expired = fakeJwt({ sub: 'c4', exp: Math.floor(Date.now() / 1000) - 10 }) // guard: allow（權杖十秒前過期，跟日期無關）
     await prisma.session.updateMany({ data: { mccAccessToken: expired, lastCheckedAt: null } })
     const ok = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie: sid! } })
     expect(ok.statusCode).toBe(200)

@@ -3,3 +3,4 @@ packages:
   - backend
   - packages/*
   - tests/e2e
+  - tests/visual

@@ -36,6 +36,16 @@ export const DEMO_USERS = {
 
 export type DemoUserKey = keyof typeof DEMO_USERS
 
+/**
+ * 骨架的測試、E2E、驗收環境一律用這兩個別名取「一位管理員」與「一位不是管理員的人」，不直接寫 DEMO_USERS.admin／.member，
+ * 也不寫死名字、mccSub 或角色代碼。步 2 把示範使用者換成原型的人之後，只改這兩行指到誰，骨架的測試不用逐檔改。
+ * 以前角色與人名寫死在十幾個測試裡，一換成原型的角色就要逐一改，而且每一處都算「刪改了測試」。
+ */
+export const DEMO_ADMIN: DemoUser = DEMO_USERS.admin
+export const DEMO_NON_ADMIN: DemoUser = DEMO_USERS.member
+
+export type DemoUser = { readonly mccSub: string; readonly name: string; readonly email: string; readonly roles: readonly string[] }
+
 export const DEMO_ROLES = [
   { code: 'admin', name: '管理員' },
   { code: 'member', name: '一般成員' },

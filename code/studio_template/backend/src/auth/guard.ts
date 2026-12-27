@@ -1,9 +1,14 @@
 /**
  * 登入狀態與角色守衛。
  * authPlugin 在每個請求一開始解出 request.user（有 Cookie 才查一次資料庫）；
- * 路由用 requireLogin／requireRole 當 preHandler。權限判斷只看 request.user.roles，是純函式，好測。
+ * 路由用 requireLogin／requireRole 當 onRequest（不是 preHandler）。權限判斷只看 request.user.roles，是純函式，好測。
+ *
+ * 為什麼掛 onRequest：Fastify 的順序是 onRequest → 解析 body → 驗證 schema → preHandler → handler。
+ * 掛在 preHandler 的話，沒登入的人送格式錯的資料或壞掉的 JSON 會先拿到 400／422，等於不用登入就能探出端點收什麼格式。
+ * 掛在 onRequest 就一定先回 401／403。authPlugin 的 onRequest 掛在根層、比路由自己的 onRequest 早跑，所以這時 request.user 已經解好。
+ * 代價：onRequest 階段還沒有 request.body，權限判斷要用到 body 的內容時（少見），那一段寫在 handler 裡。
  */
-import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerHookHandler } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest, onRequestAsyncHookHandler } from 'fastify'
 import { forbidden, unauthorized } from '../lib/errors.js'
 import { prisma } from '../lib/prisma.js'
 import { accessTokenNeedsRefresh, refreshTokens } from './oidc.js'
@@ -87,12 +92,13 @@ export async function authPlugin(app: FastifyInstance) {
 export const hasAnyRole = (userRoles: readonly string[], required: readonly string[]) =>
   required.length === 0 || required.some((r) => userRoles.includes(r))
 
-export const requireLogin: preHandlerHookHandler = async (req: FastifyRequest, _reply: FastifyReply) => {
+/** 要求登入；路由寫 { onRequest: requireLogin } */
+export const requireLogin: onRequestAsyncHookHandler = async (req: FastifyRequest, _reply: FastifyReply) => {
   if (!req.user) throw unauthorized()
 }
 
-/** 要求登入且角色含其中任一個；沒登入 401、登入了但角色不對 403 */
-export const requireRole = (...roles: string[]): preHandlerHookHandler =>
+/** 要求登入且角色含其中任一個；沒登入 401、登入了但角色不對 403。路由寫 { onRequest: requireRole('admin') } */
+export const requireRole = (...roles: string[]): onRequestAsyncHookHandler =>
   async (req: FastifyRequest, _reply: FastifyReply) => {
     if (!req.user) throw unauthorized()
     if (!hasAnyRole(req.user.roles, roles)) throw forbidden()

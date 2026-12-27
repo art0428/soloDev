@@ -7,7 +7,7 @@ description: MCC（members.managers.center）登入串接的做法，本專案�
 
 MCC 是管理者工作室的會員平台，所有產品都接。本專案用 **BFF**（Backend For Frontend，後端替前端處理登入）模式：瀏覽器只被導去 MCC 再導回來，Token 由後端換、存在後端，瀏覽器只拿到一個 httpOnly Cookie。前端程式完全碰不到 Token。
 
-這是前一個專案資安稽核第一名弱點換來的選擇：舊做法把 Token 帶在網址上導回前端，導回網址一被竄改，Token 就送到別人手上。
+為什麼這樣做：把 Token 帶在網址上導回前端的做法，導回網址一被竄改，Token 就送到別人手上；Token 只在後端，就不會出現在網址上。
 
 權威來源（規格有疑問以官方為準）：
 - 整合指南：https://members.managers.center/docs/integration-guide
@@ -98,7 +98,11 @@ MCC 是管理者工作室的會員平台，所有產品都接。本專案用 **B
 
 ## 7. mock 模式與測試
 
-- 本機：`AUTH_MODE=mock`，登入是 `/auth/login?as=mock-admin`（或 `mock-member`），帳號來自示範世界的種子資料。
+- 本機：`AUTH_MODE=mock`，登入是 `/auth/login?as=<mccSub>`，帳號來自示範世界的種子資料（`packages/demo-world` 的 `DEMO_USERS`）。
+- **原型的登入頁是「帳號＋密碼」表單時的標準做法**（照這個做，不用當成需求疑問停下來）：正式系統一律走 MCC 單一登入，不自己存密碼、不自己驗密碼。
+  - **mock 模式**：登入頁照原型的表單畫（同樣的 HTML 結構、欄位、錯誤訊息、示範帳號的快速填入），送到只在 mock 模式掛載的 `POST /auth/mock-login`。它用示範世界的帳號與一組寫在示範世界裡的示範密碼比對，帳號不存在與密碼錯回同一句話，成功就照 `/auth/login?as=` 的方式發 Session。這支端點寫進契約並註明只在 mock 模式存在；`AUTH_MODE=mcc` 時不掛（回 404），有測試守住。
+  - **mcc 模式**：同一個登入頁外框，只放一顆「登入」按鈕導向 `/auth/login`，不出現帳號密碼欄位。
+  - 寫一條 D 紀錄標「【與原型不同】」（正式登入不是帳號密碼），列進交付報告；畫面比對的登入頁用 mock 模式比。示範密碼是示範資料，不是密鑰，但不可以拿真實密碼來用。
 - 單元測試：`oidc.test.ts` 用 MSW 假扮 MCC。**假服務要像真的，不能比真的寬鬆**：MCC 會拒絕的輸入假服務也要拒絕、欄位格式照抄。
 - E2E：預設 mock 模式。上線前要在測試環境跑一次 `tests/e2e/login-real.pw.ts` 走真實 MCC 登入，人在瀏覽器輸入帳密，AI 不代填。
 - 必測的失敗路徑：state 不符、state Cookie 過期或沒簽章、code 換不到 token、id_token 沒有 sub、nonce 不符、refresh invalid 與 error、member/check revoked 與群組層錯誤、未登入 401、角色不符 403。
@@ -125,4 +129,4 @@ MCC 是管理者工作室的會員平台，所有產品都接。本專案用 **B
 
 ## 10. 要先問使用者的事
 
-改 Session 期限、改 member/check 間隔、加導回原頁的參數、加新的登入方式、讓 mock 模式在別的環境開放、任何讓 Token 離開後端的改動。這些都是安全取捨，照 CLAUDE.md 第 8 節的格式問。
+改 Session 期限、改 member/check 間隔、加導回原頁的參數、加新的登入方式、讓 mock 模式在別的環境開放、任何讓 Token 離開後端的改動。這些都是安全取捨，照 CLAUDE.md 第 8 節的格式問；使用者回答之前不改，維持原本比較嚴的做法，其他工作照常做。

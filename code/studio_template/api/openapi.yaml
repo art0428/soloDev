@@ -1,4 +1,18 @@
 openapi: 3.0.3
+# ── 每支端點的兩個標記（模糊測試照它們選端點；手冊第 6 章步 2 第 1 點、tests/contract/README.md）──
+#   x-slice: <切片名>        每一支都標，寫在方法那一層（跟 tags、responses 同層），切片名跟原型清單「切片」欄同一個字。
+#                            pnpm fuzz --slice <切片名> 只打標了這個切片的；原型清單有切片之後 pnpm contract:drift 會擋沒標的。
+#   x-session-effect: true   只標「打了會換掉登入階段」的（例：建立公司後自動切到新公司、切換公司）。模糊測試不在主輪打它，
+#                            每一支另外重新登入、單獨打；沒標的話主輪後面的端點測的都不是原本的公司。
+#   寫法：
+#     /api/suppliers:
+#       post:
+#         tags: [suppliers]
+#         x-slice: 主檔
+#         x-session-effect: true
+#   兩個標記都縮排 6 格（方法底下第一層）、行尾不要加註解（工具逐行讀，註解會被當成值的一部分）。
+#   骨架的登入（/auth/*）、/api/me、/health 這裡先不標：步 2 有了切片清單，再標成切片 0（登入頁與外殼）用的那個切片名。
+#   還沒實作的（x-status: planned）與 /auth/callback、/auth/logout 模糊測試不打，x-slice 照樣要標。
 info:
   title: <專案名> API
   version: 0.1.0
@@ -13,6 +27,13 @@ info:
 
     每支 API 的 description 要寫清楚誰能打、什麼情況回 403、什麼情況回 422。
     錯誤一律回 `Error` 結構。
+
+    全站共通的回應（骨架的 backend/src/app.ts 已經做好，業務端點不用自己寫）：
+    - **每一支端點都要掛 `'400': BadRequest`**：query、路徑參數或請求體的任何字串含 NUL 或不成對的代理字元（資料庫存不了）、
+      請求體不是合法的 JSON、Content-Type 不支援，一律回 400 `BAD_REQUEST`。權限檢查在這之前，所以沒登入仍是 401、角色不對仍是 403。
+    - 有請求體的業務端點另外掛 `'422': ValidationFailed`。
+    - 契約有的路徑用了沒宣告的方法（例如 TRACE、DELETE）回 405 `METHOD_NOT_ALLOWED` 並帶 Allow 標頭（含自動開的 HEAD），
+      錯誤格式同 `Error`；不存在的路徑回 404。這一條不用逐支寫進 responses。
 servers:
   - url: http://127.0.0.1:4200
     description: 本機後端（前台開發伺服器會把 /api、/auth、/health 代理過去）
@@ -42,6 +63,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -59,7 +82,7 @@ paths:
         - name: as
           in: query
           required: false
-          description: 只在 mock 模式有效。種子使用者的 mccSub，例如 `mock-admin`、`mock-member`。
+          description: 只在 mock 模式有效。示範世界某位使用者的 mccSub（清單在 packages/demo-world 的 DEMO_USERS）。
           schema:
             type: string
       responses:
@@ -88,7 +111,7 @@ paths:
       description: |
         只有 MCC 會打。驗 state、用 code 換 token、從 id_token 取 sub／email／name，
         以 sub 找使用者（找不到就建立；第一位使用者自動成為管理員），發 Session Cookie，302 導回前台。
-        state 不符或缺 code 回 400。
+        state 不符或缺 code 回 400。AUTH_MODE=mock（只准本機與測試）時這條路沒有作用，回 404。
       security: []
       parameters:
         - name: code
@@ -113,6 +136,8 @@ paths:
                 type: string
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -147,6 +172,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -173,6 +200,8 @@ paths:
                 properties:
                   ok:
                     type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -246,7 +275,7 @@ components:
           properties:
             code:
               type: string
-              description: 機器讀的代碼，例如 `UNAUTHORIZED`、`FORBIDDEN`、`NOT_FOUND`、`VALIDATION_FAILED`
+              description: 機器讀的代碼，例如 `BAD_REQUEST`、`UNAUTHORIZED`、`FORBIDDEN`、`NOT_FOUND`、`METHOD_NOT_ALLOWED`、`VALIDATION_FAILED`
             message:
               type: string
               description: 給人看的完整句子，照 docs/ui-terms.md 用字
@@ -264,8 +293,9 @@ components:
                     type: string
 
   responses:
+    # 每一支端點都要掛（見最上面 description「全站共通的回應」）
     BadRequest:
-      description: 請求格式錯
+      description: 請求格式錯（含 NUL 或不成對代理字元的字串、壞掉的 JSON、不支援的 Content-Type）
       content:
         application/json:
           schema:

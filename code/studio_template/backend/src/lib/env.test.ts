@@ -32,6 +32,30 @@ describe('loadEnv', () => {
       expect(loadEnv({ ...base, AUTH_MODE: 'mock' }).FRONT_URL).toBe('http://127.0.0.1:4100') // guard: allow（驗預設值本身）
     })
   })
+  describe('BUSINESS_TODAY（固定業務的今天）', () => {
+    const prod = {
+      ...base, NODE_ENV: 'production', AUTH_MODE: 'mcc', MCC_CLIENT_ID: 'cid', MCC_CLIENT_SECRET: 'sec',
+      API_URL: 'https://api.example.test', FRONT_URL: 'https://app.example.test',
+    }
+    it('正式環境設了就拒絕啟動，值對不對都一樣', () => {
+      expect(() => loadEnv({ ...prod, BUSINESS_TODAY: '2026-03-31' })).toThrow(/BUSINESS_TODAY.*正式環境不准設/)
+      expect(() => loadEnv({ ...prod, BUSINESS_TODAY: '亂寫' })).toThrow(/BUSINESS_TODAY.*正式環境不准設/)
+    })
+    it('正式環境沒設或留空：照常啟動，Env 裡沒有這個鍵', () => {
+      expect(loadEnv(prod)).not.toHaveProperty('BUSINESS_TODAY')
+      expect(loadEnv({ ...prod, BUSINESS_TODAY: '' })).not.toHaveProperty('BUSINESS_TODAY')
+    })
+    it('非正式環境格式錯或沒有這一天就擋', () => {
+      for (const bad of ['2026/03/31', '2026-3-31', '2026-02-30', 'today']) {
+        expect(() => loadEnv({ ...base, AUTH_MODE: 'mock', NODE_ENV: 'test', BUSINESS_TODAY: bad }), bad).toThrow(/BUSINESS_TODAY 要是/)
+      }
+    })
+    it('非正式環境格式對就收下；沒設就沒有這個鍵（不放預設日期）', () => {
+      expect(loadEnv({ ...base, AUTH_MODE: 'mock', NODE_ENV: 'test', BUSINESS_TODAY: '2026-03-31' }).BUSINESS_TODAY).toBe('2026-03-31')
+      expect(loadEnv({ ...base, AUTH_MODE: 'mock', BUSINESS_TODAY: ' 2026-03-31 ' }).BUSINESS_TODAY).toBe('2026-03-31')
+      expect(loadEnv({ ...base, AUTH_MODE: 'mock' })).not.toHaveProperty('BUSINESS_TODAY')
+    })
+  })
   it('mcc 模式要有 client id 與 secret', () => {
     expect(() => loadEnv({ ...base, AUTH_MODE: 'mcc' })).toThrow(/MCC_CLIENT_ID/)
   })

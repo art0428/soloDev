@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>夾具：各道把關都讀得懂的迷你原型</title>
+<style id="base">
+body { margin: 0; font-family: sans-serif }
+.page { display: none }
+.page.on { display: block }
+</style>
+</head>
+<body>
+<nav id="nav"><button id="nav-orders" type="button" data-go="orders">訂單</button><button id="nav-customers" type="button" data-go="customers">客戶</button></nav>
+
+<section class="page on" id="page-orders">
+  <h1>訂單</h1>
+  <input id="order-q" placeholder="找訂單">
+  <table><tbody id="order-list"></tbody></table>
+</section>
+
+<section class="page" id="page-customers">
+  <h1>客戶</h1>
+  <ul id="customer-list"></ul>
+</section>
+
+<script>
+/* ===== 假資料：集中在這一處 ===== */
+const DATA = {
+  orders: [
+    { id: 'SO-001', customer: '晨光書局', total: 1280 },
+    { id: 'SO-002', customer: '青田文具行', total: 640 },
+  ],
+  customers: [{ id: 'C-01', name: '晨光書局' }, { id: 'C-02', name: '青田文具行' }],
+};
+/* ===== 系統自己的程式 ===== */
+const $ = (s) => document.querySelector(s);
+function go(page) {
+  document.querySelectorAll('.page').forEach((p) => p.classList.toggle('on', p.id === 'page-' + page));
+}
+function renderOrders() {
+  $('#order-list').innerHTML = DATA.orders.map((o) => `<tr id="order-row-${o.id}"><td>${o.customer}</td><td>${o.total}</td></tr>`).join('');
+}
+const renderCustomers = () => { $('#customer-list').innerHTML = DATA.customers.map((c) => `<li>${c.name}</li>`).join(''); };
+renderOrders();
+renderCustomers();
+</script>
+</body>
+</html>

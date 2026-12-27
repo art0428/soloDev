@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>夾具：迷你原型</title>
+<style id="ds-tokens">
+#not-an-element { color: red }
+</style>
+</head>
+<body>
+<!-- 註解裡的 id 不算：<div id="in-comment"></div> -->
+<div class="demobar"><button id="demo-empty" type="button">模擬沒有資料</button></div>
+<header id="topbar"><button id="burger" type="button">選單</button></header>
+
+<section class="page" id="page-list">
+  <h1 id="list-title">工單清單</h1>
+  <input id="list-q" placeholder="找工單">
+  <button id="list-new" type="button" data-go="new">新增工單</button>
+  <table><tbody id="list-body"></tbody></table>
+</section>
+
+<section class="page" id="page-set">
+  <label>每頁幾筆 <input id="set-size" value="20"></label>
+  <button id="set-save" type="button">儲存</button>
+</section>
+
+<aside class="drawer" id="dwrap"><button id="dclose" type="button">關閉</button><div id="d-body"></div></aside>
+
+<script>
+window.DATA={"note":"這個區塊有一行超長，整塊會被略過","pad":"/*__LONG__*/"};
+function libHelper(){ return '<div id="lib-made"></div>'; }
+</script>
+<script src="vendor.js"></script>
+<script type="application/json" id="seed">{"id":"json-data"}</script>
+<script>
+/*! tinylib 1.0：沒有壓縮的小函式庫，沒有超長行，要靠設定的「略過區塊」排除 */
+function tinyLibFn(){ return 1; }
+</script>
+<script>
+/* ===== 系統自己的程式 ===== */
+const $=s=>document.querySelector(s), fmt=n=>n==null?'—':String(n);
+const fmtDate=d=>d.toISOString().slice(0,10);
+// function notReal(){}  註解裡的不算
+const HELP="字串裡的不算：function alsoNot(){ } id 也不是這樣寫";
+const SAFE=/["'`{]/g;   // 正規表示式裡的引號與大括號不可以打亂後面的解析
+let cur=null;
+function renderList(rows){
+  const row=r=>`<tr id="row-${r.id}" data-open="${r.id}"><td>${fmt(r.no)}</td><td>${r.done?`<b id="done-${r.id}">完成</b>`:''}</td></tr>`;
+  $('#list-body').innerHTML=rows.length?rows.map(row).join(''):'<tr><td id="list-empty">還沒有工單</td></tr>';
+  $('#list-body').insertAdjacentHTML('afterend','<button id="list-more">載入更多</button>');
+}
+function openDrawer(id){ cur=id; $('#dwrap').classList.add('on'); $('#d-body').innerHTML=`<p>${id}</p>`; }
+const closeDrawer=()=>{ cur=null; $('#dwrap').classList.remove('on'); };
+async function saveSettings(){ const n=Number($('#set-size').value)/2; return n; }
+const listMove=function(dir){ return dir>0?'down':'up'; };
+document.addEventListener('keydown',e=>{ if(e.key==='Escape')closeDrawer(); });
+</script>
+</body>
+</html>

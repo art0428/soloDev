@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>夾具：樣式分成檔內與本機外連的迷你原型</title>
+<link rel="preconnect" href="https://fonts.example.com">
+<link href="https://fonts.example.com/css2?family=Demo+Sans" rel="stylesheet">
+<link rel="stylesheet" href="css/tokens.css">
+<style id="inline-first">
+.page { color: var(--ink) }
+</style>
+<link rel="stylesheet" href="./page.css?v=3">
+<link rel="stylesheet" href="css/print.css" media="print">
+<link rel="alternate stylesheet" href="css/not-used.css" title="備用">
+<!-- 註解裡的不算：<link rel="stylesheet" href="css/in-comment.css"> -->
+<style id="inline-last">
+.page h1 { font-size: 20px }
+</style>
+</head>
+<body>
+<section class="page" id="page-orders"><h1 id="order-title">訂單</h1></section>
+<script>
+const HELP = '字串裡的不算：<link rel="stylesheet" href="css/in-script.css">';
+function renderOrders() { return HELP; }
+</script>
+</body>
+</html>

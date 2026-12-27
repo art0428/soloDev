@@ -34,12 +34,12 @@ description: 夜間守衛。main 有新提交就在隔離副本跑三端全套�
 1. **看現況**：`git -C REPO branch --show-current`、`git -C REPO status --short`（記下別人沒提交的檔，等一下都不能碰）。
 2. **隔離副本**：`bash REPO/scripts/iso-copy.sh make ISO`（匯出 main、實體複製 node_modules、連結 backend/.env）。之後只在 ISO 裡跑。
 3. **全套關卡**。每一項各自一個 Bash，接管線看摘要；**判斷綠紅看摘要裡的失敗數，不看離開碼**（接了管線，離開碼是 tail 的）。
-   1. 後端：`pnpm --dir ISO --filter backend run test 2>&1 | tail -30`
+   1. 後端：`pnpm --dir ISO --filter backend run test 2>&1 | tail -30`、`pnpm --dir ISO --filter backend run lint 2>&1 | tail -20`
    2. admin（有的話）：`pnpm --dir ISO --filter admin run test 2>&1 | tail -30`
    3. 前端：`pnpm --dir ISO --filter front run test 2>&1 | tail -20`（檔數比 `docs/test-baseline.md` 上一列少卻沒紅就重跑一次）、`pnpm --dir ISO --filter front run lint 2>&1 | tail -20`
    4. 型別與契約：`pnpm --dir ISO typecheck 2>&1 | tail -20`、`pnpm --dir ISO openapi:lint 2>&1 | tail -20`、`node ISO/scripts/check-contract-drift.mjs`
    5. 埠口：`lsof -nP -iTCP:<E2E 用的埠> -sTCP:LISTEN` 有東西＝別人在跑 E2E。用背景 until 迴圈等到空（最多 60 分鐘）；等不到就報告「延到下一輪」，狀態不前進。
-   6. **E2E**：`pnpm --dir ISO e2e 2>&1 | tail -30`（整套，放背景跑）。結果看 `ISO/tests/e2e/test-results/.last-run.json` 的 `status` 與 `failedTests`。
+   6. **E2E**：`SUITE_LOCK_WAIT=3600 pnpm --dir ISO e2e 2>&1 | tail -30`（整套，放背景跑）。整台機器同一時間只跑一套（`scripts/lib/suite-lock.sh`）：別的資料夾正在跑測試時它會等，最多 60 分鐘；等不到會印「這台機器已經有一套測試在跑」，就報告「延到下一輪」，狀態不前進。結果看 `ISO/tests/e2e/test-results/<前台埠>/.last-run.json`（預設埠是 `4120`）的 `status` 與 `failedTests`。「業務的今天」由專案根目錄的 `business-today.env` 決定，隔離副本是從 main 匯出的，會一起帶過去：**指令前面不要帶 `BUSINESS_TODAY=…`**（帶了會蓋掉專案設定，連空值也會）。E2E 跟日期有關卻一直漂移變紅，先看那個檔是不是還留空。
 4. **全綠** → `docs/test-baseline.md` 加一列（日期、main sha、各端題數、環境寫「隔離副本」）；`docs/PROGRESS.md`「待夜間跑的 E2E」清掉這一輪跑過的；有做說明功能的進第 6 節；然後第 4 節提交併回。
 5. **有紅** → 停。為了報告：紅的那一題單獨重跑一次（E2E：`pnpm --dir ISO e2e tests/e2e/<檔>.pw.ts`，不要加 `--`，加了會整套重跑；單元：單檔指令見 test-baseline），分辨「每次都紅」或「偶發」；用 `git -C REPO log --format='%h %s' <lastMain>..main -- <那一題測到的程式路徑>` 找出可能是哪個提交造成的；直接寫報告（第 5 節）。
 6. **狀態檔**：只有「全套全綠且該做的都併回」或「確認沒有新提交」時，`lastMain` 才前進到這次看到的 main。任何一項紅、搬不回、等不到埠口 → 不前進，下一輪再看同一批提交。

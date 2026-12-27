@@ -6,23 +6,35 @@
 
 套件結構：
   studio-init/SKILL.md                  ← 本資料夾的 SKILL.md
-  studio-init/assets/template/...       ← ../studio_template 的快照
+  studio-init/assets/template.tar.gz    ← ../studio_template 的快照，包成一個檔（解開是 template/...）
+
+範本為什麼包成一個檔：上傳 skill 時整包最多 200 個檔（超過會被拒：「Zip contains too many files
+(maximum 200)」），範本已經超過。用 tar.gz 不用 zip，是因為桌面版不收套件裡還有 .zip 的 skill。
 
 只用 Python 標準函式庫。驗證規則照 skill-creator 的 quick_validate.py（frontmatter 欄位、名稱、說明長度、
-整包只能有一個 SKILL.md），因為那支要 PyYAML，這台機器不一定有。另外多擋三件事：
+整包只能有一個 SKILL.md），因為那支要 PyYAML，這台機器不一定有。另外多擋四件事：
   1. 不該進套件的東西：.env（.example 以外）、node_modules、建置與測試產物、作業系統雜檔
   2. 範本裡的 env 範例檔，密鑰欄位必須是空的或 <佔位>
   3. SKILL.md 第 5 步列的關鍵檔案，快照裡每個都要有
+  4. 套件的檔案數不可超過上傳上限；寫完再打開一次，確認壓縮檔裡的檔案數與內容跟來源一樣
 """
 import fnmatch
+import gzip
+import io
 import re
 import stat
 import sys
+import tarfile
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
-VERSION = 'v1'  # 跟手冊、SKILL.md 的「studio-template v1」一起改
+VERSION = 'v2'  # 跟手冊、SKILL.md 的「studio-template v2」一起改
 SKILL_NAME = 'studio-init'
+ARCHIVE_NAME = 'template.tar.gz'
+ARCHIVE_ARC = f'{SKILL_NAME}/assets/{ARCHIVE_NAME}'
+ARCHIVE_ROOT = 'template'  # 壓縮檔解開後的最上層資料夾，SKILL.md 第 2 步照這個名字複製
+MAX_ZIP_FILES = 200  # 上傳 skill 時整包的檔案數上限
 
 HERE = Path(__file__).resolve().parent
 SRC = (HERE / '..' / 'studio_template').resolve()
@@ -102,7 +114,7 @@ def key_files(text: str) -> list[str]:
 
 
 def collect() -> list[tuple[Path, str, int]]:
-    """回傳 (來源檔, 套件內路徑, 權限)。"""
+    """回傳 (來源檔, 範本內的相對路徑, 權限)。"""
     out = []
     for p in sorted(SRC.rglob('*')):
         rel = p.relative_to(SRC)
@@ -115,8 +127,48 @@ def collect() -> list[tuple[Path, str, int]]:
             arc_rel += '.tpl'
         executable = any(fnmatch.fnmatch(arc_rel, g) or fnmatch.fnmatch(rel.name, g) for g in EXECUTABLE_GLOBS)
         mode = 0o755 if executable else 0o644
-        out.append((p, f'{SKILL_NAME}/assets/template/{arc_rel}', mode))
+        out.append((p, arc_rel, mode))
     return out
+
+
+def build_archive(files: list[tuple[Path, str, int]]) -> bytes:
+    """把範本快照包成 tar.gz。不寫入打包時間與使用者名稱，來源沒變就產出一模一樣的檔。"""
+    buf = io.BytesIO()
+    with gzip.GzipFile(filename='', fileobj=buf, mode='wb', mtime=0) as gz:
+        with tarfile.open(fileobj=gz, mode='w', format=tarfile.PAX_FORMAT) as tar:
+            for src, rel, mode in files:
+                data = src.read_bytes()
+                info = tarfile.TarInfo(f'{ARCHIVE_ROOT}/{rel}')
+                info.size = len(data)
+                info.mode = mode
+                info.mtime = int(src.stat().st_mtime)
+                tar.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
+def verify_package(files: list[tuple[Path, str, int]]) -> None:
+    """把寫好的套件再打開一次：檔案數沒超過上限，壓縮檔裡每個檔的內容與權限都跟來源一樣。"""
+    with zipfile.ZipFile(OUT) as z:
+        names = z.namelist()
+        if len(names) > MAX_ZIP_FILES:
+            fail(f'套件有 {len(names)} 個檔，超過上傳上限 {MAX_ZIP_FILES}')
+        if sorted(names) != sorted([f'{SKILL_NAME}/SKILL.md', ARCHIVE_ARC]):
+            fail(f'套件裡的檔不是預期的兩個：{", ".join(names)}')
+        archive = z.read(ARCHIVE_ARC)
+    expected = {f'{ARCHIVE_ROOT}/{rel}': (src, mode) for src, rel, mode in files}
+    with tarfile.open(fileobj=io.BytesIO(archive), mode='r:gz') as tar:
+        members = tar.getmembers()
+        if len(members) != len(expected):
+            fail(f'壓縮檔裡有 {len(members)} 個檔，來源是 {len(expected)} 個')
+        for m in members:
+            if m.name not in expected:
+                fail(f'壓縮檔裡多了來源沒有的檔：{m.name}')
+            src, mode = expected[m.name]
+            f = tar.extractfile(m)
+            if f is None or f.read() != src.read_bytes():
+                fail(f'壓縮檔裡的內容跟來源不一樣：{m.name}')
+            if m.mode != mode:
+                fail(f'壓縮檔裡的權限不對：{m.name}')
 
 
 def check_env_examples(files: list[tuple[Path, str, int]]) -> None:
@@ -135,39 +187,43 @@ def main() -> None:
     text = SKILL_MD.read_text(encoding='utf-8')
     validate_skill_md(text)
     files = collect()
-    arcs = {arc for _, arc, _ in files}
+    rels = {rel for _, rel, _ in files}
     check_env_examples(files)
 
-    prefix = f'{SKILL_NAME}/assets/template/'
-    missing = [f for f in key_files(text) if prefix + f not in arcs and prefix + f + '.tpl' not in arcs]
+    if f'assets/{ARCHIVE_NAME}' not in text or f'/{ARCHIVE_ROOT}/.' not in text:
+        fail(f'SKILL.md 第 2 步沒有寫到 assets/{ARCHIVE_NAME} 或解開後的 {ARCHIVE_ROOT}/ 資料夾，跟打包方式對不上')
+    missing = [f for f in key_files(text) if f not in rels and f + '.tpl' not in rels]
     if missing:
         fail(f'快照缺 SKILL.md 第 5 步列的關鍵檔：{", ".join(missing)}')
-    stray = [a for a in arcs if a.endswith('/SKILL.md')]
+    stray = [r for r in rels if r == 'SKILL.md' or r.endswith('/SKILL.md')]
     if stray:
-        fail(f'套件裡除了根目錄還有 SKILL.md：{", ".join(stray)}')
+        fail(f'快照裡還有沒改名的 SKILL.md：{", ".join(stray)}')
 
     if '--list' in sys.argv:
-        for _, arc, mode in files:
-            print(f'{oct(mode)[2:]} {arc}')
+        for _, rel, mode in files:
+            print(f'{oct(mode)[2:]} {ARCHIVE_ROOT}/{rel}')
         print(f'共 {len(files)} 個範本檔')
         return
 
+    archive = build_archive(files)
+    newest = max(int(src.stat().st_mtime) for src, _, _ in files)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(OUT, 'w', zipfile.ZIP_DEFLATED) as z:
         info = zipfile.ZipInfo.from_file(SKILL_MD, f'{SKILL_NAME}/SKILL.md')
         info.external_attr = (stat.S_IFREG | 0o644) << 16
         info.compress_type = zipfile.ZIP_DEFLATED
         z.writestr(info, SKILL_MD.read_bytes())
-        for src, arc, mode in files:
-            info = zipfile.ZipInfo.from_file(src, arc)
-            info.external_attr = (stat.S_IFREG | mode) << 16
-            info.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(info, src.read_bytes())
+        # 壓縮檔已經壓過，直接存；時間用範本裡最新那個檔的，來源沒變套件就不變
+        info = zipfile.ZipInfo(ARCHIVE_ARC, date_time=datetime.fromtimestamp(newest).timetuple()[:6])
+        info.external_attr = (stat.S_IFREG | 0o644) << 16
+        info.compress_type = zipfile.ZIP_STORED
+        z.writestr(info, archive)
+    verify_package(files)
 
-    tpl = sorted(a.removeprefix(prefix) for a in arcs if a.endswith('SKILL.md.tpl'))
+    tpl = sorted(r for r in rels if r.endswith('SKILL.md.tpl'))
     size_kb = OUT.stat().st_size / 1024
     print(f'✓ {OUT}')
-    print(f'  範本檔 {len(files)} 個＋SKILL.md，壓縮後 {size_kb:.0f} KB')
+    print(f'  範本檔 {len(files)} 個包成 {ARCHIVE_NAME}，套件共 2 個檔（上限 {MAX_ZIP_FILES}），{size_kb:.0f} KB')
     print(f'  改存 .tpl 的子 skill：{", ".join(tpl)}')
     print(f'  關鍵檔案 {len(key_files(text))} 個都在快照裡')
 

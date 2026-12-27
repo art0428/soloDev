@@ -5,8 +5,8 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  BUSINESS_TZ, businessDayOf, businessToday, dayRange, daysBetween, formatStamp, shiftDays, shiftMonths,
-  timeZoneLabel, wallClockToInstant,
+  BUSINESS_TZ, businessDayOf, businessToday, dayRange, daysBetween, fixedBusinessToday, formatStamp, isCalendarDay,
+  shiftDays, shiftMonths, timeZoneLabel, wallClockToInstant,
 } from './dates.js'
 
 describe('businessDayOf、businessToday：業務日期看 BUSINESS_TZ，不看機器時鐘', () => {
@@ -32,6 +32,79 @@ describe('businessDayOf、businessToday：業務日期看 BUSINESS_TZ，不看�
     expect(BUSINESS_TZ).toBe('Asia/Taipei')
     expect(businessToday()).toBe('2026-11-02')
     expect(businessToday('UTC')).toBe('2026-11-01')
+  })
+})
+
+describe('BUSINESS_TODAY：測試環境可以固定業務的今天，正式環境一律無效', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.useRealTimers()
+  })
+  const freezeAt = (iso: string) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(iso))
+  }
+
+  it('正式環境設了也沒用：照真實時鐘算', () => {
+    freezeAt('2026-11-01T17:00:00Z')
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('BUSINESS_TODAY', '2026-03-31')
+    expect(businessToday()).toBe('2026-11-02')
+    expect(fixedBusinessToday()).toBeUndefined()
+  })
+
+  it('正式環境連格式錯的值都不看（不會因為它丟錯）', () => {
+    freezeAt('2026-11-01T17:00:00Z')
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('BUSINESS_TODAY', '亂寫')
+    expect(businessToday()).toBe('2026-11-02')
+  })
+
+  it('格式錯誤或沒有這一天：丟錯，不默默改用真實日期', () => {
+    vi.stubEnv('NODE_ENV', 'test')
+    for (const bad of ['2026/03/31', '2026-3-31', '20260331', '2026-02-30', '2026-13-01', 'today']) {
+      vi.stubEnv('BUSINESS_TODAY', bad)
+      expect(() => businessToday(), bad).toThrow('BUSINESS_TODAY')
+    }
+  })
+
+  it('沒設、空字串、只有空白：用真實日期', () => {
+    freezeAt('2026-11-01T17:00:00Z')
+    vi.stubEnv('NODE_ENV', 'test')
+    vi.stubEnv('BUSINESS_TODAY', undefined)
+    expect(businessToday()).toBe('2026-11-02')
+    vi.stubEnv('BUSINESS_TODAY', '')
+    expect(businessToday()).toBe('2026-11-02')
+    vi.stubEnv('BUSINESS_TODAY', '  ')
+    expect(businessToday()).toBe('2026-11-02')
+  })
+
+  it('非正式環境有設：businessToday() 回傳它，不管時鐘在哪一天、問的是哪個時區', () => {
+    freezeAt('2026-11-01T17:00:00Z')
+    for (const nodeEnv of ['test', 'development']) {
+      vi.stubEnv('NODE_ENV', nodeEnv)
+      vi.stubEnv('BUSINESS_TODAY', '2026-03-31')
+      expect(businessToday(), nodeEnv).toBe('2026-03-31')
+      expect(businessToday('UTC'), nodeEnv).toBe('2026-03-31')
+    }
+    vi.stubEnv('NODE_ENV', undefined)
+    expect(businessToday()).toBe('2026-03-31')
+  })
+
+  it('呼叫端自己給 now 就照 now 算；businessDayOf 與時鐘都不受影響', () => {
+    freezeAt('2026-11-01T17:00:00Z')
+    vi.stubEnv('NODE_ENV', 'test')
+    vi.stubEnv('BUSINESS_TODAY', '2026-03-31')
+    expect(businessToday('Asia/Taipei', new Date('2026-06-30T16:00:00Z'))).toBe('2026-07-01')
+    expect(businessDayOf(new Date(), 'Asia/Taipei')).toBe('2026-11-02')
+    expect(new Date().toISOString()).toBe('2026-11-01T17:00:00.000Z')
+  })
+
+  it('isCalendarDay：只收真的有這一天的 YYYY-MM-DD', () => {
+    expect(isCalendarDay('2028-02-29')).toBe(true)
+    expect(isCalendarDay('2026-02-29')).toBe(false)
+    expect(isCalendarDay('2026-00-10')).toBe(false)
+    expect(isCalendarDay(' 2026-03-31')).toBe(false)
   })
 })
 

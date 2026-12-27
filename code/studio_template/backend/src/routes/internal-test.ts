@@ -3,6 +3,7 @@
  * 正式環境不可能有：env.ts 不准 mock 模式在 production 啟動。
  */
 import type { FastifyInstance } from 'fastify'
+import { DEFAULT_ROLE } from '../auth/roles.js'
 import { validationFailed } from '../lib/errors.js'
 import { prisma } from '../lib/prisma.js'
 import { upsertUserWithRoles } from '../lib/seed-demo.js'
@@ -17,14 +18,14 @@ export async function internalTestRoutes(app: FastifyInstance) {
     if (!b.name) details.push({ field: 'name', message: '必填。' })
     if (details.length) throw validationFailed(details)
     // 測試專用：要的角色不存在就順手建（正式的角色清單由 seed 與 migration 管）
-    for (const code of b.roles ?? ['member']) {
+    for (const code of b.roles ?? [DEFAULT_ROLE]) {
       await prisma.role.upsert({ where: { code }, update: {}, create: { code, name: code } })
     }
     const user = await upsertUserWithRoles(prisma, {
       mccSub: b.mccSub!,
       name: b.name!,
       email: b.email ?? null,
-      roles: b.roles && b.roles.length ? b.roles : ['member'],
+      roles: b.roles && b.roles.length ? b.roles : [DEFAULT_ROLE],
     })
     return reply.code(201).send({
       id: user.id,

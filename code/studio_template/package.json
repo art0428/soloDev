@@ -5,19 +5,27 @@
   "description": "管理者工作室 AI 單人開發手冊的專案範本（由 studio-init 複製，scripts/init.sh 會改掉 name）",
   "packageManager": "pnpm@10.34.9",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=24.0.0"
   },
   "scripts": {
     "dev": "pnpm --parallel --filter backend --filter front run dev",
     "build": "pnpm --filter @studio/api-client run gen && pnpm -r --filter './front' --filter './backend' run build",
     "typecheck": "pnpm -r run typecheck",
-    "lint": "pnpm --filter front run lint",
-    "test": "pnpm --filter @studio/guard-kit run test && pnpm --filter backend run test && pnpm --filter front run test",
+    "lint": "pnpm --filter front --filter backend run lint",
+    "test": "bash scripts/test-all.sh",
     "contract:drift": "node scripts/check-contract-drift.mjs",
     "openapi:lint": "redocly lint api/openapi.yaml",
     "openapi:gen": "pnpm --filter @studio/api-client run gen",
+    "proto:format": "node scripts/check-prototype-format.mjs",
+    "proto:css": "node scripts/extract-prototype-css.mjs",
+    "proto:inventory": "node scripts/check-prototype-inventory.mjs",
+    "visual": "bash tests/visual/run-visual.sh",
     "e2e": "bash tests/e2e/run-e2e.sh",
-    "verify-env": "bash scripts/verify-env.sh"
+    "fuzz": "bash tests/contract/run-fuzz.sh",
+    "verify-env": "bash scripts/verify-env.sh",
+    "clean:test-dbs": "bash scripts/clean-test-dbs.sh",
+    "report:stats": "node scripts/report-stats.mjs",
+    "review:gate": "node scripts/review-gate.mjs"
   },
   "devDependencies": {
     "@redocly/cli": "^1.34.0",
@@ -28,7 +36,16 @@
       "undici": "^6.29.1",
       "@faker-js/faker": "^10.5.0",
       "deepmerge-ts": "^8.0.0",
-      "tinypool": "^2.1.2"
+      "tinypool": "^2.1.2",
+      "effect@<3.22.1": "^3.22.1",
+      "semver@>=7.0.0 <7.8.6": "^7.8.6",
+      "semver@>=6.0.0 <6.3.2": "^6.3.2",
+      "vite@>=6.0.0 <6.4.6": "^6.4.6",
+      "ws@>=8.0.0 <8.23.0": "^8.23.0",
+      "ws@>=7.0.0 <7.5.14": "^7.5.14",
+      "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1",
+      "dompurify@>=3.0.0 <3.5.0": "^3.5.0",
+      "fast-xml-parser@>=5.0.0 <5.12.1": "^5.12.1"
     },
     "onlyBuiltDependencies": [
       "@prisma/client",

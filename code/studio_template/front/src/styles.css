@@ -1,39 +1,27 @@
 /*
- * 最小樣式。正式開發請照管理者工作室設計系統（https://art0428.github.io/webdesign/）選一套風格 S1 到 S7，
- * 把 :root 的 token 換成那一套；元件只用 token，不寫死顏色。
- * 唯一有行為意義的是 .spin（Spinner 的轉圈）：全站只有這一個 keyframes，不要在別處再寫 animation。
+ * 範本自帶的樣式。外觀的主人是 prototype.css（從原型原封不動抽出來，main.tsx 先引入它）；這個檔**不可以蓋掉原型的任何規則**。
+ * 曾經這裡的 .btn、body、.shell 蓋掉原型的同名規則，畫面跟原型對不起來。所以這個檔只准有四種東西（styles.test.ts 會擋）：
+ *
+ *   一、@layer tpl-base 裡的全域保底（*、html、body、a、h1）。分層的規則一定輸給沒分層的 prototype.css，
+ *       不管誰先誰後、選擇器多強；原型有寫的照原型，原型沒寫的才用這裡的。
+ *   二、.spin 與它的 keyframes（spin-rot）：<Spinner /> 的轉圈，有行為意義，是唯一刻意贏過原型的規則
+ *       （全站的轉圈只有 <Spinner />）。全站只有這一個 keyframes，不要在別處再寫 animation。
+ *   三、tpl- 開頭的 class 與 --tpl- 開頭的變數：範本自己的元件用，名字不會跟原型撞。
+ *   四、沒有別的了。要補原型沒有的樣式，寫在元件旁邊的 css 檔，class 一樣不可跟原型撞名；不要在這裡加沒有前綴的 class 或元素選擇器。
+ *
+ * 步 1 把登入頁與外殼換成原型的結構之後，把最下面「骨架專用」那一段與對應的 tpl- class 一起刪掉。
  */
-:root {
-  --bg: #f7f7f5;
-  --surface: #ffffff;
-  --text: #1f2328;
-  --muted: #6b7280;
-  --border: #e5e7eb;
-  --primary: #2563eb;
-  --primary-text: #ffffff;
-  --danger: #b91c1c;
-  --radius: 8px;
-  --control-h: 40px;
-  --control-h-sm: 32px;
+
+/* ── 一、全域保底：分層，原型的同類規則一定贏 ───────────────────────────── */
+@layer tpl-base {
+  * { box-sizing: border-box; }
+  html, body, #root { height: 100%; margin: 0; }
+  body { font: 14px/1.6 system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', sans-serif; color: var(--tpl-text); background: var(--tpl-bg); }
+  a { color: var(--tpl-primary); }
+  h1 { font-size: 20px; margin: 0; }
 }
 
-* { box-sizing: border-box; }
-html, body, #root { height: 100%; margin: 0; }
-body { font: 14px/1.6 system-ui, -apple-system, 'Segoe UI', 'Noto Sans TC', sans-serif; color: var(--text); background: var(--bg); }
-a { color: var(--primary); }
-h1 { font-size: 20px; margin: 0; }
-.h1-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: var(--control-h); padding: 0 14px; border-radius: var(--radius);
-  border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  font: inherit; cursor: pointer; text-decoration: none;
-}
-.btn:disabled { opacity: .6; cursor: default; }
-.btn.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
-
-/* Spinner：顏色走 currentColor；減少動態效果時放慢而不是停掉（停掉就看不出還在忙） */
+/* ── 二、Spinner：顏色走 currentColor；減少動態效果時放慢而不是停掉（停掉就看不出還在忙） ── */
 .spin {
   display: inline-block; vertical-align: -2px; border-radius: 50%;
   border-style: solid; border-color: currentColor; border-right-color: transparent;
@@ -42,37 +30,84 @@ h1 { font-size: 20px; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 1.6s; } }
 @keyframes spin-rot { to { transform: rotate(360deg); } }
 
-.shell { display: flex; min-height: 100%; }
-.sidebar { width: 220px; background: var(--surface); border-right: 1px solid var(--border); padding: 16px 12px; }
-.brand { font-weight: 700; font-size: 16px; padding: 4px 8px 16px; }
-.nav-item { display: block; padding: 8px 10px; border-radius: var(--radius); color: var(--text); text-decoration: none; }
-.nav-item.active { background: var(--bg); color: var(--primary); font-weight: 600; }
-.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.topbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
-.me { display: flex; align-items: center; gap: 10px; }
-.avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
-.avatar-text { display: inline-flex; align-items: center; justify-content: center; background: var(--primary); color: var(--primary-text); font-weight: 600; }
-.roles { color: var(--muted); font-size: 12px; }
-.content { padding: 20px; }
+/* ── 三、範本元件用的變數與狀態元件（components/States.tsx）───────────────── */
+/* 變數只給這個檔的規則用。原型有自己的顏色變數時，把右邊換成 var(--原型的變數)，狀態元件就跟著原型的色系走。 */
+:root {
+  --tpl-bg: #f7f7f5;
+  --tpl-surface: #ffffff;
+  --tpl-text: #1f2328;
+  --tpl-muted: #6b7280;
+  --tpl-border: #e5e7eb;
+  --tpl-primary: #2563eb;
+  --tpl-primary-text: #ffffff;
+  --tpl-danger: #b91c1c;
+  --tpl-radius: 8px;
+}
 
-.state { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 24px; color: var(--muted); }
-.state-title { margin: 0; color: var(--text); }
-.state-hint { margin: 0; }
-.state-error .state-title { color: var(--danger); }
+.tpl-state { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 24px; color: var(--tpl-muted); }
+.tpl-state-title { margin: 0; color: var(--tpl-text); }
+.tpl-state-hint { margin: 0; }
+.tpl-state-error .tpl-state-title { color: var(--tpl-danger); }
+.tpl-state-compact { padding: 8px; gap: 4px; }
 
-.login { max-width: 420px; margin: 10vh auto; padding: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
-.login h1 { margin-bottom: 8px; }
-.login-hint { color: var(--muted); margin: 0 0 20px; }
-.login-actions { display: flex; flex-direction: column; gap: 10px; }
-.login-dev { margin: 0; font-size: 12px; color: var(--danger); }
+/* ── 四、共用讀寫元件（lib/io）：重讀失敗的標示、提示區、視窗 ──────────────────── */
+/* 原型有自己的提示、視窗樣式時：提示用 <Notices classNames={…}>，視窗與標示把這裡的 HTML 結構與 class 換成原型的。 */
+.tpl-stale { display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin-bottom: 8px; border: 1px solid var(--tpl-border); border-radius: var(--tpl-radius); color: var(--tpl-danger); background: var(--tpl-surface); }
+/* 「更新中…」不占版面：高度 0 的一格，字浮在下面內容的右上角，出現與消失都不推動下面的內容 */
+.tpl-refreshing { display: block; position: relative; z-index: 1; height: 0; overflow: visible; text-align: right; pointer-events: none; }
+.tpl-refreshing > span { display: inline-block; padding: 0 6px; font-size: 12px; line-height: 18px; color: var(--tpl-muted); background: var(--tpl-surface); border-radius: var(--tpl-radius); }
+.tpl-notices { position: fixed; top: 12px; right: 12px; z-index: 50; display: flex; flex-direction: column; gap: 8px; max-width: 360px; }
+.tpl-notice { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: var(--tpl-radius); background: var(--tpl-surface); border: 1px solid var(--tpl-border); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); color: var(--tpl-text); }
+.tpl-notice-fail { border-color: var(--tpl-danger); }
+.tpl-notice-action { flex: none; border: 1px solid var(--tpl-border); border-radius: var(--tpl-radius); background: var(--tpl-surface); cursor: pointer; padding: 2px 8px; }
+.tpl-notice-close { margin-left: auto; border: 0; background: transparent; cursor: pointer; color: var(--tpl-muted); font-size: 16px; line-height: 1; }
+.tpl-dialog-backdrop { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .35); }
+.tpl-dialog { min-width: 320px; max-width: 90vw; padding: 16px 20px; border-radius: var(--tpl-radius); background: var(--tpl-surface); color: var(--tpl-text); }
+.tpl-dialog-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.tpl-dialog-title { margin: 0; font-size: 18px; }
+.tpl-dialog-close { margin-left: auto; border: 0; background: transparent; cursor: pointer; font-size: 18px; line-height: 1; }
+.tpl-dialog-close:disabled { cursor: default; opacity: .4; }
+.tpl-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
-.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
-.kv dt { color: var(--muted); }
-.kv dd { margin: 0; }
+/* ── 骨架專用：步 1 把登入頁與外殼換成原型的結構後，這一段與對應的 class 一起刪掉 ───────── */
+/* 用到的地方：components/AppShell.tsx、pages/login、pages/home、pages/admin、pages/_template，以及 States.tsx 的 ACTION_CLASS。 */
+.tpl-h1-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+
+.tpl-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 40px; padding: 0 14px; border-radius: var(--tpl-radius);
+  border: 1px solid var(--tpl-border); background: var(--tpl-surface); color: var(--tpl-text);
+  font: inherit; cursor: pointer; text-decoration: none;
+}
+.tpl-btn:disabled { opacity: .6; cursor: default; }
+.tpl-btn-primary { background: var(--tpl-primary); border-color: var(--tpl-primary); color: var(--tpl-primary-text); }
+
+.tpl-shell { display: flex; min-height: 100%; }
+.tpl-sidebar { width: 220px; background: var(--tpl-surface); border-right: 1px solid var(--tpl-border); padding: 16px 12px; }
+.tpl-brand { font-weight: 700; font-size: 16px; padding: 4px 8px 16px; }
+.tpl-nav-item { display: block; padding: 8px 10px; border-radius: var(--tpl-radius); color: var(--tpl-text); text-decoration: none; }
+.tpl-nav-item[aria-current='page'] { background: var(--tpl-bg); color: var(--tpl-primary); font-weight: 600; }
+.tpl-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.tpl-topbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background: var(--tpl-surface); border-bottom: 1px solid var(--tpl-border); }
+.tpl-me { display: flex; align-items: center; gap: 10px; }
+.tpl-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.tpl-avatar-text { display: inline-flex; align-items: center; justify-content: center; background: var(--tpl-primary); color: var(--tpl-primary-text); font-weight: 600; }
+.tpl-roles { color: var(--tpl-muted); font-size: 12px; }
+.tpl-content { padding: 20px; }
+
+.tpl-login { max-width: 420px; margin: 10vh auto; padding: 32px; background: var(--tpl-surface); border: 1px solid var(--tpl-border); border-radius: var(--tpl-radius); }
+.tpl-login h1 { margin-bottom: 8px; }
+.tpl-login-hint { color: var(--tpl-muted); margin: 0 0 20px; }
+.tpl-login-actions { display: flex; flex-direction: column; gap: 10px; }
+.tpl-login-dev { margin: 0; font-size: 12px; color: var(--tpl-danger); }
+
+.tpl-kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.tpl-kv dt { color: var(--tpl-muted); }
+.tpl-kv dd { margin: 0; }
 
 @media (max-width: 767px) {
-  .shell { flex-direction: column; }
-  .sidebar { width: auto; border-right: 0; border-bottom: 1px solid var(--border); }
-  .content { padding: 16px; }
-  .btn { height: 44px; }
+  .tpl-shell { flex-direction: column; }
+  .tpl-sidebar { width: auto; border-right: 0; border-bottom: 1px solid var(--tpl-border); }
+  .tpl-content { padding: 16px; }
+  .tpl-btn { height: 44px; }
 }

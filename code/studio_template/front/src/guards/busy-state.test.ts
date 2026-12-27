@@ -3,12 +3,15 @@
  * 守衛：處理中指示只有一種（dev-guidelines 4.6）。
  * 擋：圖示字型裡靜止的 loading 字符（ti-loader、fa-spinner 這類，不會轉）、自己寫的 animation、
  * styles.css 裡除了 spin-rot 以外的 @keyframes。全站的轉圈只有 <Spinner />。
- * 起因：前一個專案的「忙碌圖示」用的是圖示字型裡靜止的字符，看起來有做、其實一個都沒在轉（dev-guidelines 第 7 節教材）。
+ * 起因：「忙碌圖示」用圖示字型裡靜止的字符，看起來有做、其實一個都沒在轉（dev-guidelines 第 7 節教材）。
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { findViolations, formatViolations, listFiles, readFiles, type Rule } from '@studio/guard-kit'
 import { FRONT_SRC, GUARDS_DIR, ROOT } from './_paths'
+
+// prototype.css 是從原型原封不動抽出來的產生檔（pnpm proto:css），裡面的動畫是原型已確認的外觀，不在這裡擋
+const PROTOTYPE_CSS = /(^|[\\/])prototype\.css$/
 
 const RULES: Rule[] = [
   { name: 'static-loader-icon', re: /ti-loader|fa-spinner|fa-spin\b|icon-loading|loading-icon|animate-spin|lucide-loader/ },
@@ -18,7 +21,7 @@ const RULES: Rule[] = [
 
 describe('守衛：處理中指示', () => {
   it('front/src 沒有靜止載入圖示、自己寫的 animation、多餘的 keyframes', () => {
-    const fs = readFiles(listFiles(FRONT_SRC, { exts: ['.ts', '.tsx', '.css'], exclude: [GUARDS_DIR] }))
+    const fs = readFiles(listFiles(FRONT_SRC, { exts: ['.ts', '.tsx', '.css'], exclude: [GUARDS_DIR, PROTOTYPE_CSS] }))
     expect(fs.length).toBeGreaterThan(20)
     const vs = findViolations(fs, RULES)
     expect(vs, formatViolations(vs, ROOT)).toHaveLength(0)

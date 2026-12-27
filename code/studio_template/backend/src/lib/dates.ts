@@ -8,6 +8,13 @@
  *
  * 不用機器時鐘的 getHours() 這類函式做業務判斷（那是執行機器的時區）；不用固定 +8（有日光節約時間的地區一年錯兩次），
  * 時區一律寫 IANA 名稱，例 Asia/Taipei。
+ *
+ * 固定「業務的今天」（只給測試、E2E、驗收環境用）：環境變數 BUSINESS_TODAY=YYYY-MM-DD。
+ *  ・非正式環境有設：businessToday() 回傳它，「今天到期」「本月統計」這類畫面在哪一天跑結果都一樣。
+ *  ・正式環境（NODE_ENV=production）一律無效，這裡不看它；env.ts 的 loadEnv 還會直接拒絕啟動。
+ *  ・沒設＝真實日期。範本不放任何預設日期。
+ *  ・只固定「今天是哪一天」，不動時鐘：new Date()、createdAt 這些事件時刻照舊是真實時間。
+ * BUSINESS_TODAY 只准在這個檔與 env.ts 讀（守衛 guards/business-today.test.ts）；別處要今天一律呼叫 businessToday()。
  */
 
 /** 業務時區，從環境變數讀，沒設就是台北。每支函式都收 tz 參數，日後改成讀各公司的設定也不用改呼叫端。 */
@@ -50,9 +57,33 @@ export function businessDayOf(instant: Date, tz: string = BUSINESS_TZ): string {
   return dayString(w.y, w.mo, w.d)
 }
 
-/** 業務上的「今天」。測試要今天也用這支（凍結時鐘），不要自己 new Date().getDate()。 */
-export function businessToday(tz: string = BUSINESS_TZ, now: Date = new Date()): string {
-  return businessDayOf(now, tz)
+/** 是不是真的有這一天的 YYYY-MM-DD（2026-02-30 這種不算）。 */
+export function isCalendarDay(day: string): boolean {
+  const m = DAY_PATTERN.exec(day)
+  return m !== null && dayString(Number(m[1]), Number(m[2]), Number(m[3])) === day
+}
+
+/**
+ * 環境變數固定的「業務今天」。沒設、空字串、或正式環境 → undefined（用真實日期）。格式不對直接丟錯，不默默改用真實日期。
+ * source 預設讀 process.env，每次呼叫都重讀（測試可以中途改）。
+ */
+export function fixedBusinessToday(source: Record<string, string | undefined> = process.env): string | undefined {
+  const raw = (source.BUSINESS_TODAY ?? '').trim()
+  if (raw === '' || source.NODE_ENV === 'production') return undefined
+  if (!isCalendarDay(raw)) throw new Error(`BUSINESS_TODAY 要是真的有這一天的 YYYY-MM-DD，收到「${raw}」`)
+  return raw
+}
+
+/**
+ * 業務上的「今天」。測試要今天也用這支（凍結時鐘），不要自己 new Date().getDate()。
+ * 非正式環境設了 BUSINESS_TODAY 就回傳它；呼叫端自己給了 now（指定要算哪個時刻）就照 now 算，不套固定值。
+ */
+export function businessToday(tz: string = BUSINESS_TZ, now?: Date): string {
+  if (now === undefined) {
+    const fixed = fixedBusinessToday()
+    if (fixed !== undefined) return fixed
+  }
+  return businessDayOf(now ?? new Date(), tz)
 }
 
 /** 某個時刻在 tz 的「YYYY-MM-DD HH:mm」。只給凍結的文件與 log 用，不存進資料庫。 */

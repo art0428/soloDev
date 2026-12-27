@@ -56,7 +56,7 @@ export interface paths {
          * MCC 登入完成後跳回
          * @description 只有 MCC 會打。驗 state、用 code 換 token、從 id_token 取 sub／email／name，
          *     以 sub 找使用者（找不到就建立；第一位使用者自動成為管理員），發 Session Cookie，302 導回前台。
-         *     state 不符或缺 code 回 400。
+         *     state 不符或缺 code 回 400。AUTH_MODE=mock（只准本機與測試）時這條路沒有作用，回 404。
          */
         get: operations["authCallback"];
         put?: never;
@@ -135,7 +135,7 @@ export interface components {
     schemas: {
         Error: {
             error: {
-                /** @description 機器讀的代碼，例如 `UNAUTHORIZED`、`FORBIDDEN`、`NOT_FOUND`、`VALIDATION_FAILED` */
+                /** @description 機器讀的代碼，例如 `BAD_REQUEST`、`UNAUTHORIZED`、`FORBIDDEN`、`NOT_FOUND`、`METHOD_NOT_ALLOWED`、`VALIDATION_FAILED` */
                 code: string;
                 /** @description 422 時逐欄位的錯誤 */
                 details?: {
@@ -176,7 +176,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description 請求格式錯 */
+        /** @description 請求格式錯（含 NUL 或不成對代理字元的字串、壞掉的 JSON、不支援的 Content-Type） */
         BadRequest: {
             headers: {
                 [name: string]: unknown;
@@ -258,6 +258,7 @@ export interface operations {
                     };
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             500: components["responses"]["ServerError"];
@@ -281,6 +282,7 @@ export interface operations {
                     "application/json": components["schemas"]["Me"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             500: components["responses"]["ServerError"];
         };
@@ -307,13 +309,14 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["ServerError"];
         };
     };
     authLogin: {
         parameters: {
             query?: {
-                /** @description 只在 mock 模式有效。種子使用者的 mccSub，例如 `mock-admin`、`mock-member`。 */
+                /** @description 只在 mock 模式有效。示範世界某位使用者的 mccSub（清單在 packages/demo-world 的 DEMO_USERS）。 */
                 as?: string;
             };
             header?: never;
@@ -375,6 +378,7 @@ export interface operations {
                     "application/json": components["schemas"]["Health"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             500: components["responses"]["ServerError"];
         };
     };

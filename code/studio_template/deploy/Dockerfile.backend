@@ -8,7 +8,7 @@
 # 只裝後端與它依賴的 workspace 套件（--filter backend...），前台的 React、Vite、Playwright 不會進映像。
 #
 # Node 主版本要跟 .node-version 一樣，守衛測試 node-version.test.ts 會比對下面這行 FROM。
-FROM node:22-slim
+FROM node:24-slim
 
 # Prisma 需要 openssl；ca-certificates 給對外 HTTPS（MCC 的 OIDC discovery、member/check）
 RUN apt-get update -y \

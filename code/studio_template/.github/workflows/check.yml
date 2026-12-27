@@ -63,10 +63,16 @@ jobs:
       - name: guard-kit 自測
         run: pnpm --filter @studio/guard-kit run test
 
+      - name: 示範世界自己對不對得起來
+        run: pnpm --filter @studio/demo-world run test
+
       - name: 前台 lint 與測試
         run: |
           pnpm --filter front run lint
           pnpm --filter front run test
+
+      - name: 後端 lint
+        run: pnpm --filter backend run lint
 
       - name: 後端測試（migrate 模式：疊 migration 建庫＋漂移檢查）
         run: pnpm --filter backend run test:migrate

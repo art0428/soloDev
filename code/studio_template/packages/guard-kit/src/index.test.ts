@@ -1,6 +1,6 @@
 /** guard-kit 自己的測試：去註解、抓中文字串、詞表解析，各驗正反例。由 backend 的 vitest 一起跑（見 backend/vitest.config.ts include）。 */
 import { describe, expect, it } from 'vitest'
-import { cjkStrings, findForbiddenTerms, findViolations, parseForbiddenTerms, stripComments } from './index.js'
+import { cjkStrings, findForbiddenTerms, findViolations, parseAllowedTerms, parseForbiddenTerms, stripComments } from './index.js'
 
 describe('stripComments', () => {
   it('去掉 // 與 /* */，保留行數，不切 http://', () => {
@@ -42,5 +42,26 @@ describe('findViolations / findForbiddenTerms', () => {
     const vs = findForbiddenTerms(files, ['保存'])
     expect(vs).toHaveLength(1)
     expect(vs[0]!.line).toBe(1)
+  })
+  it('詞表守衛：放行的片語只放行那個片語，單獨出現的舊說法照樣紅；放行整個詞就全放行', () => {
+    const files = [{ path: 'z.tsx', text: `<button>清除篩選</button>\n<button>清除</button>\nconst t = '確定完工回報'\nconst u = '確定'` }]
+    const lines = (allowed?: string[]) => findForbiddenTerms(files, ['清除', '確定'], allowed).map((v) => v.line).sort()
+    expect(lines()).toEqual([1, 2, 3, 4])
+    expect(lines(['清除篩選'])).toEqual([2, 3, 4])
+    expect(lines(['清除篩選', '確定'])).toEqual([2])
+  })
+})
+
+describe('parseAllowedTerms', () => {
+  it('只讀有「放行的詞」欄的表；一列可以寫多個；帶出拍板欄與行號', () => {
+    const md = `| 這件事 | 唯一說法 | 不要用 | 例外 |\n|---|---|---|---|\n| 存 | 儲存 | 保存 | 無 |\n\n## 原型用字放行\n\n| 放行的詞 | 原型哪裡用到 | 拍板 |\n|---|---|---|\n| 確定、「清除篩選」 | 確認鈕、篩選列 | D24 |\n| 建立訂單 | 新增頁的送出鈕 | |\n| | | D |`
+    expect(parseAllowedTerms(md)).toEqual([
+      { term: '確定', decision: 'D24', line: 9 },
+      { term: '清除篩選', decision: 'D24', line: 9 },
+      { term: '建立訂單', decision: '', line: 10 },
+    ])
+  })
+  it('沒有放行表：空陣列', () => {
+    expect(parseAllowedTerms('| 這件事 | 唯一說法 | 不要用 |\n|---|---|---|\n| 存 | 儲存 | 保存 |')).toEqual([])
   })
 })

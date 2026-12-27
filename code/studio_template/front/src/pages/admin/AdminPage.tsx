@@ -1,31 +1,26 @@
-import { useEffect, useState } from 'react'
-import { api } from '../../lib/api'
-import { EmptyState, ErrorState, Loading } from '../../components/States'
+import { EmptyState } from '../../components/States'
+import { ReadView, useRead } from '../../lib/io'
+import { adminPing } from './admin.io'
 
 /**
  * 管理員頁的示範：打 /api/admin/ping，示範一個畫面怎麼處理 loading、錯誤、有資料。
  * 步 3 把它換成原型的系統管理頁。
+ *
+ * 讀取用共用讀寫元件（lib/io）：載入中、失敗與再試一次、只認最後一次的回應、離開後晚到的回應不畫，都由 <ReadView> 與 useRead 做，
+ * 這一頁不用自己記序號（docs/shared-io-design.md 第 4.2 節）。
  */
 export function AdminPage() {
-  const [state, setState] = useState<{ status: 'loading' } | { status: 'error'; message: string } | { status: 'ok' }>({ status: 'loading' })
-
-  const load = () => {
-    setState({ status: 'loading' })
-    api.GET('/api/admin/ping').then(({ data, response }) => {
-      if (data?.ok) setState({ status: 'ok' })
-      else setState({ status: 'error', message: `伺服器回應 ${response.status}，請再試一次。` })
-    }).catch(() => setState({ status: 'error', message: '連不上伺服器，請確認網路後再試一次。' }))
-  }
-  useEffect(load, [])
-
+  const ping = useRead(adminPing)
   return (
     <section>
-      <div className="h1-row">
+      <div className="tpl-h1-row">
         <h1>系統管理</h1>
       </div>
-      {state.status === 'loading' && <Loading />}
-      {state.status === 'error' && <ErrorState message={state.message} onRetry={load} />}
-      {state.status === 'ok' && <EmptyState title="管理員權限確認成功。" hint="這一頁還沒有功能，步 3 會照原型補上。" />}
+      <ReadView read={ping}>
+        {(data) => data.ok
+          ? <EmptyState title="管理員權限確認成功。" hint="這一頁還沒有功能，步 3 會照原型補上。" />
+          : <EmptyState title="管理員權限沒有確認成功。" hint="請重新整理再試一次。" />}
+      </ReadView>
     </section>
   )
 }

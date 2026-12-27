@@ -7,6 +7,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import App from './App'
+import { configureBusinessTz, currentBusinessTz } from './lib/datetime'
+import { DEMO_ADMIN, DEMO_NON_ADMIN } from './lib/demo-world'
 import { adminMe, handlers, memberMe, server } from './test/msw'
 
 const renderAt = (path: string) =>
@@ -21,8 +23,8 @@ describe('App', () => {
     server.use(handlers.meAs(null), handlers.health('mock'))
     renderAt('/')
     expect(await screen.findByTestId('mock-login')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /許經理（管理員）登入/ })).toHaveAttribute('href', '/auth/login?as=mock-admin')
-    expect(screen.getByRole('link', { name: /蔡業務（一般成員）登入/ })).toHaveAttribute('href', '/auth/login?as=mock-member')
+    expect(screen.getByRole('link', { name: new RegExp(`${DEMO_ADMIN.name}（管理員）登入`) })).toHaveAttribute('href', `/auth/login?as=${DEMO_ADMIN.mccSub}`)
+    expect(screen.getByRole('link', { name: new RegExp(`${DEMO_NON_ADMIN.name}（一般成員）登入`) })).toHaveAttribute('href', `/auth/login?as=${DEMO_NON_ADMIN.mccSub}`)
   })
 
   it('沒登入：mcc 模式只有一顆登入', async () => {
@@ -35,7 +37,7 @@ describe('App', () => {
   it('管理員：看到名字、選單含系統管理、首頁顯示上次登入（依觀看者時區，測試是 UTC）', async () => {
     server.use(handlers.meAs(adminMe), handlers.health())
     renderAt('/')
-    expect(await screen.findByTestId('me-name')).toHaveTextContent('許經理')
+    expect(await screen.findByTestId('me-name')).toHaveTextContent(adminMe.name)
     expect(screen.getByRole('link', { name: '系統管理' })).toBeInTheDocument()
     expect(screen.getByText('2026-11-01 08:30')).toBeInTheDocument()
   })
@@ -43,7 +45,7 @@ describe('App', () => {
   it('一般成員：選單沒有系統管理；直接打 /admin 看到 403 文字', async () => {
     server.use(handlers.meAs(memberMe), handlers.health())
     renderAt('/admin')
-    expect(await screen.findByTestId('me-name')).toHaveTextContent('蔡業務')
+    expect(await screen.findByTestId('me-name')).toHaveTextContent(memberMe.name)
     expect(screen.queryByRole('link', { name: '系統管理' })).not.toBeInTheDocument()
     expect(screen.getByText('你沒有這個功能的使用權限。')).toBeInTheDocument()
   })
@@ -70,6 +72,15 @@ describe('App', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('連不上伺服器')
     expect(screen.getByRole('button', { name: '再試一次' })).toBeInTheDocument()
     expect(screen.queryByTestId('mock-login')).not.toBeInTheDocument()
+  })
+
+  it('已登入的人直接開內頁（不經過登入頁）：業務時區照樣從 /health 設定', async () => {
+    const before = currentBusinessTz()
+    server.use(handlers.meAs(adminMe), handlers.health('mock', 'Asia/Tokyo'))
+    renderAt('/')
+    await screen.findByRole('button', { name: '登出' })
+    await waitFor(() => expect(currentBusinessTz()).toBe('Asia/Tokyo'))
+    configureBusinessTz(before)
   })
 
   it('不存在的路徑（已登入）顯示找不到這一頁', async () => {

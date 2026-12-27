@@ -8,12 +8,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
 import OpenAPIResponseValidator from 'openapi-response-validator'
 import { parse } from 'yaml'
-import { DEMO_USERS } from '@studio/demo-world'
+import { DEMO_ADMIN, DEMO_NON_ADMIN } from '@studio/demo-world'
 import { loginAs, makeApp, resetDb, seed } from './helpers.js'
 
 const specPath = fileURLToPath(new URL('../../../api/openapi.yaml', import.meta.url))
 const spec = parse(readFileSync(specPath, 'utf8')) as {
-  paths: Record<string, Record<string, { responses: Record<string, { $ref?: string } & Record<string, unknown>> }>>
+  paths: Record<string, Record<string, { 'x-status'?: string; responses: Record<string, { $ref?: string } & Record<string, unknown>> }>>
   components: { schemas: Record<string, unknown>; responses: Record<string, unknown> }
 }
 
@@ -40,12 +40,14 @@ function validatorFor(path: string, method: string) {
   })
 }
 
-type Case = { path: string; method: 'get' | 'post'; status: number; auth?: 'admin' | 'member' }
+/** 用誰登入：示範世界的別名（packages/demo-world），不寫死角色代碼或人名。要別的角色就往這裡加一個。 */
+const WHO = { admin: DEMO_ADMIN, nonAdmin: DEMO_NON_ADMIN }
+type Case = { path: string; method: 'get' | 'post'; status: number; auth?: keyof typeof WHO }
 const CASES: Case[] = [
   { path: '/health', method: 'get', status: 200 },
   { path: '/api/me', method: 'get', status: 401 },
   { path: '/api/me', method: 'get', status: 200, auth: 'admin' },
-  { path: '/api/admin/ping', method: 'get', status: 403, auth: 'member' },
+  { path: '/api/admin/ping', method: 'get', status: 403, auth: 'nonAdmin' },
   { path: '/api/admin/ping', method: 'get', status: 200, auth: 'admin' },
   { path: '/auth/login', method: 'get', status: 404 },
 ]
@@ -58,7 +60,7 @@ describe('回應符合 api/openapi.yaml', () => {
 
   for (const c of CASES) {
     it(`${c.method.toUpperCase()} ${c.path} → ${c.status}${c.auth ? `（${c.auth}）` : ''}`, async () => {
-      const cookie = c.auth ? await loginAs(app, DEMO_USERS[c.auth].mccSub) : undefined
+      const cookie = c.auth ? await loginAs(app, WHO[c.auth].mccSub) : undefined
       const url = c.path === '/auth/login' ? '/auth/login?as=nobody' : c.path
       const res = await app.inject({ method: c.method.toUpperCase() as 'GET' | 'POST', url, headers: cookie ? { cookie } : {} })
       expect(res.statusCode).toBe(c.status)
@@ -68,14 +70,25 @@ describe('回應符合 api/openapi.yaml', () => {
     })
   }
 
-  it('契約裡的每個 /api 路徑程式都有掛（沒掛會回 404 NOT_FOUND）', async () => {
-    const cookie = await loginAs(app, DEMO_USERS.admin.mccSub)
+  // 標 x-status: planned 的還沒實作，不檢查（只在啟動階段步 2 到步 3 會有，見 scripts/check-contract-drift.mjs 檔頭）。
+  // 路由沒掛時 setNotFoundHandler 回「找不到這個路徑。」；路由有掛但資源不存在（例如路徑上的 {orderId} 字面值查不到）
+  // 也是 404，所以看訊息分辨，不看狀態碼。
+  // 同一條路徑別的方法有掛、這個方法沒掛時回的是 405（app.ts 的全站請求衛生），那也是沒有掛。
+  it('契約裡每支已實作（非 planned）的 /api 端點程式都有掛', async () => {
+    const cookie = await loginAs(app, DEMO_ADMIN.mccSub)
+    let checked = 0
     for (const [path, ops] of Object.entries(spec.paths)) {
       if (!path.startsWith('/api/')) continue
-      for (const method of Object.keys(ops)) {
+      for (const [method, op] of Object.entries(ops)) {
+        // 路徑層的 parameters 不是方法
+        if (!['get', 'post', 'put', 'patch', 'delete'].includes(method) || op['x-status'] === 'planned') continue
         const res = await app.inject({ method: method.toUpperCase() as 'GET', url: path, headers: { cookie } })
-        expect(res.statusCode, `${method} ${path}`).not.toBe(404)
+        const notMounted = (res.statusCode === 404 && res.json().error?.message === '找不到這個路徑。') || res.statusCode === 405
+        expect(notMounted, `${method} ${path} 沒有掛（回 ${res.statusCode}）`).toBe(false)
+        checked++
       }
     }
+    // 防空轉：範本自帶 /api/me 與 /api/admin/ping；專案長大後把這個數字往上調
+    expect(checked).toBeGreaterThanOrEqual(2)
   })
 })

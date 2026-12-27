@@ -5,7 +5,7 @@
 格式：
 
 ```
-## YYYY-MM-DD ｜ <對話角色：開發／部署／夜間守衛> ｜ <切片名或主題>
+## YYYY-MM-DD ｜ <對話角色：主控／開發／部署／夜間守衛> ｜ <切片名或主題>
 - 做了：
 - 為什麼／依據：D 幾
 - 測試：哪一端、幾題、幾過（哪個環境）
@@ -19,5 +19,5 @@
 - 做了：由 studio-init 建立專案骨架。
 - 為什麼／依據：手冊步 0。
 - 測試：尚未。
-- 合併：首次 commit「chore: init from studio-template v1」。
-- 留下：把 index_v1.html 放進 docs/prototype/，填 CLAUDE.md 專案資訊四行，執行 scripts/init.sh。
+- 合併：首次 commit「chore: init from studio-template v2」。
+- 留下：原型還沒放的話，把 index_v1.html 放進 docs/prototype/；放好之後說開工那一句話，專案資訊、init.sh、開發庫由主控對話在步 0 自己做。

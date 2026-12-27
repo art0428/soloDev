@@ -8,6 +8,8 @@ import { loadEnv, type Env } from '../lib/env.js'
 import { prisma } from '../lib/prisma.js'
 import { seedDemo } from '../lib/seed-demo.js'
 import { SESSION_COOKIE } from '../auth/session.js'
+import { attachContractGuard } from './contract-guard.js'
+import { attachRequestGuard } from './request-guard.js'
 
 export const TEST_ENV_BASE: Record<string, string> = {
   NODE_ENV: 'test',
@@ -33,15 +35,35 @@ export function testEnv(over: Record<string, string> = {}): Env {
   return loadEnv({ ...TEST_ENV_BASE, ...over, DATABASE_URL: process.env.DATABASE_URL })
 }
 
-export async function makeApp(over: Record<string, string> = {}): Promise<FastifyInstance> {
+/**
+ * extraRoutes：只給測試用的額外路由（要在 ready 之前掛），例如驗「權限檢查比 body 解析早」需要一支收 body 的路由。
+ * 正式路由一律寫在 src/routes，不要從這裡加。
+ */
+export async function makeApp(
+  over: Record<string, string> = {},
+  extraRoutes?: (app: FastifyInstance) => void,
+): Promise<FastifyInstance> {
   const app = await buildApp({ env: testEnv(over), logger: false })
+  // 每個測試檔打出去的每個回應都對一次契約；違規由 setup.ts 的 afterEach／afterAll 讓那一題或那個檔紅（不靠 app.close()）
+  attachContractGuard(app)
+  // 每個請求也對一次契約：契約說不合格、後端卻回 2xx 就紅（request-guard.ts）；一樣由 setup.ts 讓那一題紅
+  attachRequestGuard(app)
+  extraRoutes?.(app)
   await app.ready()
   return app
 }
 
-/** 清空所有表（順序無所謂，CASCADE） */
+/**
+ * 清空所有表：查 pg_tables 取 public 底下除了 _prisma_migrations 以外的每一張，一次 TRUNCATE（CASCADE，順序無所謂）。
+ * 不寫死表名：專案新增業務表之後不用回來改這裡，也就不會因為漏加而讓資料留到下一題。
+ * RESTART IDENTITY 把自動遞增的序號一起歸零。一張表都沒有時什麼都不做。
+ */
 export async function resetDb() {
-  await prisma.$executeRawUnsafe('TRUNCATE TABLE "Session", "UserRole", "User", "Role" CASCADE')
+  const rows = await prisma.$queryRaw<{ tablename: string }[]>`
+    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`
+  if (!rows.length) return
+  const tables = rows.map((r) => `"public"."${r.tablename.replace(/"/g, '""')}"`).join(', ')
+  await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`)
 }
 
 export async function seed() {

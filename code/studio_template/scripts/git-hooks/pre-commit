@@ -2,10 +2,20 @@
 # pre-commit：只跑「改到的那一端」的快檢查，幾秒內跑完；完整測試在併回 main 前與夜間守衛。
 # 啟用：git config core.hooksPath scripts/git-hooks（scripts/init.sh 會做）。
 #   改到 backend/src、api/openapi.yaml、backend/prisma/schema.prisma → 契約漂移檢查；改到契約再加 openapi:lint
-#   改到 front/src → ESLint（react-hooks/rules-of-hooks）
+#   改到 front/src → 前台 ESLint（react-hooks/rules-of-hooks）
+#   改到 backend/src、backend/scripts、backend/prisma 的 .ts → 後端 ESLint（沒有等待的 Promise 這類）
+#   改到 docs/prototype、原型對照清單、front/src → 原型對照清單檢查（步 2 之前清單是空的，會直接過）
+#   改到 docs/prototype → 原型格式檢查（只提醒，不擋）
+#   改到 docs/prototype、front/src/prototype.css → 原型樣式要跟重新抽出來的一樣（不准手改；涵蓋原型外連的本機樣式檔）
 #   改到 schema.prisma 卻沒有新 migration → 提醒（不擋，因為可能只是註解）
+#   改到根目錄的設定檔、scripts/、守衛工具、測試與環境的啟動腳本（pnpm e2e、visual、fuzz 的主程式也算）→ 守衛工具自測（guard-kit，約 30 秒）
+#     為什麼：這些檔不屬於前台也不屬於後端，「動到哪一端跑哪一端」永遠輪不到它們。例如把原型的日期填進
+#     business-today.env 可能讓 guard-kit 紅，只跑前後台整套的話會一路帶到交付都沒發現。
 #   任何地方出現 .env（非 .example）被加進版控 → 擋
 set -euo pipefail
+# 少一點雜訊：redocly 不印「有新版」的提示、npm／pnpm 只印錯誤，hook 的輸出才看得到重點
+export REDOCLY_SUPPRESS_UPDATE_NOTICE=true
+export npm_config_loglevel=error
 cd "$(git rev-parse --show-toplevel)"
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 [[ -z "$staged" ]] && exit 0
@@ -35,6 +45,32 @@ fi
 if echo "$staged" | grep -q '^front/src/'; then
   say "前台 ESLint（hooks 規則）…"
   pnpm -s --filter front run lint || fail=1
+fi
+
+if echo "$staged" | grep -Eq '^backend/(src|scripts|prisma)/.*\.ts$'; then
+  say "後端 ESLint（沒有等待的 Promise 這類）…"
+  pnpm -s --filter backend run lint || fail=1
+fi
+
+if echo "$staged" | grep -Eq '^(docs/prototype/|docs/requirements/prototype-inventory\.md|front/src/)'; then
+  say "原型對照清單…"
+  node scripts/check-prototype-inventory.mjs || fail=1
+fi
+
+if echo "$staged" | grep -q '^docs/prototype/'; then
+  say "原型格式（工具讀不讀得懂）…"
+  node scripts/check-prototype-format.mjs >/dev/null || say "※ 原型的格式有工具讀不懂的地方，有把關會失效。看明細：pnpm proto:format（不擋提交）"
+fi
+
+if echo "$staged" | grep -Eq '^(docs/prototype/|front/src/prototype\.css)'; then
+  say "原型樣式有沒有被手改…"
+  node scripts/extract-prototype-css.mjs --check || fail=1
+fi
+
+# 清單＝guard-kit 的測試會讀或執行的範本檔（guard-kit 的 pre-commit-env.test.ts 會對：測試讀到的檔不在清單裡就紅）
+if echo "$staged" | grep -Eq '^(business-today\.env|ports\.env|\.node-version|\.gitignore$|package\.json|pnpm-workspace\.yaml|scripts/|packages/guard-kit/|backend/scripts/run-tests\.sh|front/vite\.config\.ts|tests/(e2e|visual)/run-[a-z0-9-]+\.sh|tests/e2e/playwright\.config\.ts|tests/visual/(run|types)\.ts|tests/contract/(run-fuzz\.(sh|mjs)|fuzz-session\.mjs))'; then
+  say "守衛工具自測（根目錄設定、scripts、guard-kit）…"
+  pnpm -s --filter @studio/guard-kit run test >/dev/null 2>&1 || { say "✖ 守衛工具自測不過，執行 pnpm --filter @studio/guard-kit run test 看明細"; fail=1; }
 fi
 
 if echo "$staged" | grep -q '^backend/prisma/schema\.prisma$' && ! echo "$staged" | grep -q '^backend/prisma/migrations/'; then

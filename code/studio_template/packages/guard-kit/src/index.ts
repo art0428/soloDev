@@ -155,14 +155,52 @@ export function parseForbiddenTerms(md: string): string[] {
   return [...terms].sort()
 }
 
-/** 在含中文的字串裡找詞表的詞。marker 行放行。 */
-export function findForbiddenTerms(files: SourceFile[], terms: string[]): Violation[] {
+export type AllowedTerm = { term: string; decision: string; line: number }
+
+/**
+ * 讀 docs/ui-terms.md「原型用字放行」那張表（有「放行的詞」這一欄的表格）：整個專案放行的詞或片語。
+ * 起因：原型的畫面文字常用「確定送出」「建立訂單」「清除篩選」這類說法，而通用詞表把「確定」「建立」「清除」列為不要用；
+ * 畫面文字又是以原型為準，結果每個專案都要逐行加 guard: allow。改成在詞彙表登記一次。
+ * 一列可以寫多個（頓號隔開）。「拍板」欄要有 D 編號，守衛測試會擋沒寫的。
+ */
+export function parseAllowedTerms(md: string): AllowedTerm[] {
+  const out: AllowedTerm[] = []
+  let termCol = -1
+  let decisionCol = -1
+  md.split('\n').forEach((line, i) => {
+    if (!line.trim().startsWith('|')) { termCol = -1; return }
+    const cells = line.split('|').slice(1, -1).map((c) => c.trim())
+    if (termCol === -1) {
+      termCol = cells.findIndex((c) => c === '放行的詞')
+      decisionCol = cells.findIndex((c) => c === '拍板')
+      // 這張表沒有「放行的詞」欄：不是放行表，後面的列都不讀
+      if (termCol === -1) termCol = -2
+      return
+    }
+    if (termCol < 0 || cells.every((c) => /^-+$/.test(c))) return
+    for (const t of (cells[termCol] ?? '').split(/[、，,]/).map((x) => x.replace(/[`「」]/g, '').trim())) {
+      if (t) out.push({ term: t, decision: (cells[decisionCol] ?? '').trim(), line: i + 1 })
+    }
+  })
+  return out
+}
+
+/**
+ * 在含中文的字串裡找詞表的詞。marker 行放行。
+ * 比對方式是「字串裡有沒有這幾個字」（子字串），不是整詞：「不要用」欄寫「取消」會連「取消預約」一起擋，寫的時候要想到。
+ * allowed：整個專案放行的詞或片語（parseAllowedTerms）。先把字串裡的放行片語遮掉再比，
+ * 所以放行「清除篩選」不會連單獨的「清除」一起放行；要整個詞都放行就登記那個詞本身（例：「確定」）。
+ */
+export function findForbiddenTerms(files: SourceFile[], terms: string[], allowed: string[] = []): Violation[] {
   const out: Violation[] = []
+  const masks = [...allowed].filter(Boolean).sort((a, b) => b.length - a.length)
   for (const f of files) {
     const rawLines = f.text.split('\n')
     for (const s of cjkStrings(f.text)) {
       if (rawLines[s.line - 1]?.includes(ALLOW_MARKER)) continue
-      for (const t of terms) if (s.text.includes(t)) out.push({ path: f.path, line: s.line, rule: `ui-terms:${t}`, text: s.text })
+      let text = s.text
+      for (const a of masks) text = text.split(a).join('□'.repeat(a.length))
+      for (const t of terms) if (text.includes(t)) out.push({ path: f.path, line: s.line, rule: `ui-terms:${t}`, text: s.text })
     }
   }
   return out

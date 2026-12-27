@@ -1,0 +1,4 @@
+{
+  "說明": "每頁上次記下的差異（%）：content＝內容區、full＝整頁。由 pnpm visual 維護，不要手改；規則在 tests/visual/run.ts 檔頭。有變動要跟著程式一起提交。",
+  "pages": {}
+}

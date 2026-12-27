@@ -2,7 +2,7 @@
 
 最近幾次「全套」測試的題數。判斷「有沒有掉測試」是跟這裡最近一列比，不是跟 README 比。只有跑完全套（三端單元測試＋lint＋整套 E2E）才加一列；開發中跑相關檔、併回前跑單端的不記。
 
-誰寫：夜間守衛全綠時自動加一列；步 4 完整測試做完由開發對話加一列。
+誰寫：夜間守衛全綠時自動加一列；步 4 完整測試做完由主控對話加一列。
 
 | 日期 | main commit | 後端（題／過） | admin（題／過） | 前端（題／過） | lint | E2E（題／過） | 跑在哪個環境 | 備註 |
 |---|---|---|---|---|---|---|---|---|
@@ -20,6 +20,7 @@
 | 前端單檔 | `pnpm --filter front run test src/pages/x/x.test.tsx` |
 | 前端整套 | `pnpm --filter front run test 2>&1 \| tail -20` |
 | 前端 lint | `pnpm --filter front run lint 2>&1 \| tail -20` |
+| 後端 lint | `pnpm --filter backend run lint 2>&1 \| tail -20`（`pnpm lint` 前後端一起跑） |
 | 型別檢查 | `pnpm typecheck 2>&1 \| tail -20` |
 | 契約格式 | `pnpm openapi:lint 2>&1 \| tail -20` |
 | 契約漂移 | `node scripts/check-contract-drift.mjs` |

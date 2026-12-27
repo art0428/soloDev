@@ -1,0 +1,17 @@
+{
+  "name": "visual",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "原型與系統逐頁截圖比對。一律用 run-visual.sh 起拋棄式環境再跑，不直接對開發環境跑。",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "install-browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0"
+  }
+}

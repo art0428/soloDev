@@ -22,7 +22,7 @@ export async function upsertUserWithRoles(
     update: { name: u.name, email: u.email ?? null, avatarUrl: u.avatarUrl ?? null },
     create: { mccSub: u.mccSub, name: u.name, email: u.email ?? null, avatarUrl: u.avatarUrl ?? null },
   })
-  const roles = await db.role.findMany({ where: { code: { in: u.roles } } })
+  const roles = await db.role.findMany({ where: { code: { in: u.roles } } }) // guard: allow（只拿 id 去建使用者與角色的關聯，順序無關）
   const missing = u.roles.filter((c) => !roles.some((r) => r.code === c))
   if (missing.length) throw new Error(`角色不存在：${missing.join('、')}（先 seed 角色）`)
   await db.userRole.deleteMany({ where: { userId: user.id } })

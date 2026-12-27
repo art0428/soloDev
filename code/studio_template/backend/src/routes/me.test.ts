@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { FastifyInstance } from 'fastify'
-import { DEMO_USERS } from '@studio/demo-world'
+import { DEMO_ADMIN, DEMO_NON_ADMIN } from '@studio/demo-world'
 import { loginAs, makeApp, resetDb, seed } from '../test/helpers.js'
 
 describe('/api/me 與 /api/admin/ping', () => {
@@ -24,7 +24,7 @@ describe('/api/me 與 /api/admin/ping', () => {
   })
 
   it('一般成員打 /api/admin/ping 回 403', async () => {
-    const cookie = await loginAs(app, DEMO_USERS.member.mccSub)
+    const cookie = await loginAs(app, DEMO_NON_ADMIN.mccSub)
     const res = await app.inject({ method: 'GET', url: '/api/admin/ping', headers: { cookie } })
     expect(res.statusCode).toBe(403)
     expect(res.json()).toEqual({ error: { code: 'FORBIDDEN', message: '你沒有這個功能的使用權限。' } })
@@ -36,20 +36,20 @@ describe('/api/me 與 /api/admin/ping', () => {
   })
 
   it('登入後 /api/me 回名稱、角色與 ISO 時刻', async () => {
-    const cookie = await loginAs(app, DEMO_USERS.admin.mccSub)
+    const cookie = await loginAs(app, DEMO_ADMIN.mccSub)
     const res = await app.inject({ method: 'GET', url: '/api/me', headers: { cookie } })
     expect(res.statusCode).toBe(200)
     const me = res.json()
-    expect(me.name).toBe(DEMO_USERS.admin.name)
-    expect(me.email).toBe(DEMO_USERS.admin.email)
-    expect(me.roles).toEqual(['admin', 'member'])
+    expect(me.name).toBe(DEMO_ADMIN.name)
+    expect(me.email).toBe(DEMO_ADMIN.email)
+    expect(me.roles).toEqual([...DEMO_ADMIN.roles].sort())
     expect(me.createdAtInstant).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
     expect(me.lastLoginAtInstant).toMatch(/Z$/)
     expect(me).not.toHaveProperty('mccSub')
   })
 
   it('管理員打 /api/admin/ping 回 200', async () => {
-    const cookie = await loginAs(app, DEMO_USERS.admin.mccSub)
+    const cookie = await loginAs(app, DEMO_ADMIN.mccSub)
     const res = await app.inject({ method: 'GET', url: '/api/admin/ping', headers: { cookie } })
     expect(res.statusCode).toBe(200)
     expect(res.json()).toEqual({ ok: true })
